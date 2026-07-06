@@ -1,5 +1,7 @@
+import Foundation
+
 /// A Papyrus related error.
-public struct PapyrusError: Error, CustomDebugStringConvertible {
+public struct PapyrusError: Error, LocalizedError, CustomDebugStringConvertible {
     /// What went wrong.
     public let message: String
     /// Error related request.
@@ -16,6 +18,12 @@ public struct PapyrusError: Error, CustomDebugStringConvertible {
         self.message = message
         self.request = request
         self.response = response
+    }
+
+    // MARK: LocalizedError
+
+    public var errorDescription: String? {
+        message
     }
 
     // MARK: CustomDebugStringConvertible

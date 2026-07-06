@@ -187,6 +187,17 @@ final class ValidationTests: XCTestCase {
             XCTAssertTrue(error is DecodingError, "Expected DecodingError, got \(error)")
         }
     }
+
+    // MARK: PapyrusError
+
+    func testPapyrusErrorLocalizedDescriptionIsMessage() {
+        // PapyrusError conforms to LocalizedError so that
+        // `error.localizedDescription` surfaces the message instead of the
+        // generic Foundation fallback.
+        let error = PapyrusError("something went wrong")
+        XCTAssertEqual(error.localizedDescription, "something went wrong")
+        XCTAssertEqual((error as any Error).localizedDescription, "something went wrong")
+    }
 }
 
 // MARK: - Test doubles
