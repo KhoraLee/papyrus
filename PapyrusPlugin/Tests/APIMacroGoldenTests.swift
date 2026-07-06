@@ -1,0 +1,959 @@
+import MacroTesting
+@testable
+import PapyrusPlugin
+import XCTest
+
+/// Characterization ("golden") tests pinning the CURRENT expansion output of
+/// `APIMacro`. These exist so upcoming refactors (attribute preservation,
+/// diagnostics migration, nonisolated codegen) cannot silently change the
+/// generated code — any diff here must be an intentional decision.
+final class APIMacroGoldenTests: XCTestCase {
+
+    // MARK: - Parameter kinds (typed wrappers)
+
+    func testPathParameter() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol PathService {
+                @GET("users/:id")
+                func user(id: Path<String>) async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol PathService {
+                @GET("users/:id")
+                func user(id: Path<String>) async throws -> String
+            }
+
+            struct PathServiceAPI: PathService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func user(id: Path<String>) async throws -> String {
+                    var req = builder(method: "GET", path: "users/:id")
+                    req.addParameter("id", value: id)
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testQueryParameter() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol QueryService {
+                @GET("users")
+                func search(limit: Query<Int>) async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol QueryService {
+                @GET("users")
+                func search(limit: Query<Int>) async throws -> String
+            }
+
+            struct QueryServiceAPI: QueryService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func search(limit: Query<Int>) async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    req.addQuery("limit", value: limit)
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testHeaderParameter() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol HeaderService {
+                @GET("users")
+                func list(token: Header<String>) async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol HeaderService {
+                @GET("users")
+                func list(token: Header<String>) async throws -> String
+            }
+
+            struct HeaderServiceAPI: HeaderService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func list(token: Header<String>) async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    req.addHeader("token", value: token, convertToHeaderCase: true)
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testFieldParameter() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol FieldService {
+                @POST("users")
+                func create(name: Field<String>) async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol FieldService {
+                @POST("users")
+                func create(name: Field<String>) async throws -> String
+            }
+
+            struct FieldServiceAPI: FieldService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func create(name: Field<String>) async throws -> String {
+                    var req = builder(method: "POST", path: "users")
+                    try req.addField("name", value: name)
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testBodyParameter() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol BodyService {
+                @POST("users")
+                func create(user: Body<UserBody>) async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol BodyService {
+                @POST("users")
+                func create(user: Body<UserBody>) async throws -> String
+            }
+
+            struct BodyServiceAPI: BodyService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func create(user: Body<UserBody>) async throws -> String {
+                    var req = builder(method: "POST", path: "users")
+                    try req.setBody(user)
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testMixedParameterKindsInOneEndpoint() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol MixedService {
+                @POST("users/:id/posts")
+                func post(id: Path<Int>, draft: Query<Bool>, token: Header<String>, content: Body<PostBody>) async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol MixedService {
+                @POST("users/:id/posts")
+                func post(id: Path<Int>, draft: Query<Bool>, token: Header<String>, content: Body<PostBody>) async throws -> String
+            }
+
+            struct MixedServiceAPI: MixedService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func post(id: Path<Int>, draft: Query<Bool>, token: Header<String>, content: Body<PostBody>) async throws -> String {
+                    var req = builder(method: "POST", path: "users/:id/posts")
+                    req.addParameter("id", value: id)
+                    req.addQuery("draft", value: draft)
+                    req.addHeader("token", value: token, convertToHeaderCase: true)
+                    try req.setBody(content)
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    // MARK: - Function-level endpoint attributes
+
+    func testFunctionLevelHeaders() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol HeadersService {
+                @Headers(["X-Custom": "Value"])
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol HeadersService {
+                @Headers(["X-Custom": "Value"])
+                @GET("users")
+                func list() async throws -> String
+            }
+
+            struct HeadersServiceAPI: HeadersService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func list() async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    req.addHeaders(["X-Custom": "Value"])
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testFunctionLevelJSON() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol JSONService {
+                @JSON
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol JSONService {
+                @JSON
+                @GET("users")
+                func list() async throws -> String
+            }
+
+            struct JSONServiceAPI: JSONService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func list() async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    req.requestBodyEncoder = .json(JSONEncoder())
+                    req.responseBodyDecoder = .json(JSONDecoder())
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testFunctionLevelJSONEncoderDecoder() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol JSONCoderService {
+                @JSON(encoder: myEncoder, decoder: myDecoder)
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol JSONCoderService {
+                @JSON(encoder: myEncoder, decoder: myDecoder)
+                @GET("users")
+                func list() async throws -> String
+            }
+
+            struct JSONCoderServiceAPI: JSONCoderService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func list() async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    req.requestBodyEncoder = .json(myEncoder)
+                    req.responseBodyDecoder = .json(myDecoder)
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testFunctionLevelURLForm() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol URLFormService {
+                @URLForm
+                @POST("users")
+                func create(name: String) async throws
+            }
+            """
+        } expansion: {
+            """
+            protocol URLFormService {
+                @URLForm
+                @POST("users")
+                func create(name: String) async throws
+            }
+
+            struct URLFormServiceAPI: URLFormService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func create(name: String) async throws {
+                    var req = builder(method: "POST", path: "users")
+                    req.requestBodyEncoder = .urlForm(URLEncodedFormEncoder())
+                    try req.addField("name", value: name)
+                    try await self.provider.request(&req).validate()
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testFunctionLevelMultipart() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol MultipartService {
+                @Multipart
+                @POST("uploads")
+                func upload(file: Part) async throws
+            }
+            """
+        } expansion: {
+            """
+            protocol MultipartService {
+                @Multipart
+                @POST("uploads")
+                func upload(file: Part) async throws
+            }
+
+            struct MultipartServiceAPI: MultipartService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func upload(file: Part) async throws {
+                    var req = builder(method: "POST", path: "uploads")
+                    req.requestBodyEncoder = .multipart(MultipartEncoder())
+                    try req.addField("file", value: file)
+                    try await self.provider.request(&req).validate()
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testFunctionLevelKeyMapping() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol KeyMappingService {
+                @KeyMapping(.snakeCase)
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol KeyMappingService {
+                @KeyMapping(.snakeCase)
+                @GET("users")
+                func list() async throws -> String
+            }
+
+            struct KeyMappingServiceAPI: KeyMappingService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func list() async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    req.keyMapping = .snakeCase
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testFunctionLevelAuthorization() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol AuthorizationService {
+                @Authorization(.bearer("token"))
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol AuthorizationService {
+                @Authorization(.bearer("token"))
+                @GET("users")
+                func list() async throws -> String
+            }
+
+            struct AuthorizationServiceAPI: AuthorizationService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func list() async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    req.addAuthorization(.bearer("token"))
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    // MARK: - Protocol-level attributes & precedence
+
+    func testProtocolLevelAttributesApplyToEveryEndpoint() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            @Headers(["X-Custom": "Value"])
+            @Authorization(.bearer("token"))
+            protocol SharedAttributesService {
+                @GET("users")
+                func list() async throws -> String
+
+                @POST("users")
+                func create(name: String) async throws
+            }
+            """
+        } expansion: {
+            """
+            @Headers(["X-Custom": "Value"])
+            @Authorization(.bearer("token"))
+            protocol SharedAttributesService {
+                @GET("users")
+                func list() async throws -> String
+
+                @POST("users")
+                func create(name: String) async throws
+            }
+
+            struct SharedAttributesServiceAPI: SharedAttributesService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func list() async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                func create(name: String) async throws {
+                    var req = builder(method: "POST", path: "users")
+                    try req.addField("name", value: name)
+                    try await self.provider.request(&req).validate()
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    var req = provider.newBuilder(method: method, path: path)
+                    req.addHeaders(["X-Custom": "Value"])
+                    req.addAuthorization(.bearer("token"))
+                    return req
+                }
+            }
+            """
+        }
+    }
+
+    func testProtocolAndFunctionLevelAttributePrecedence() {
+        // Protocol-level attributes are applied in `builder`; function-level
+        // attributes are re-applied inside the endpoint after the builder call,
+        // so they win by executing last.
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            @JSON
+            @KeyMapping(.snakeCase)
+            protocol PrecedenceService {
+                @URLForm
+                @KeyMapping(.useDefaultKeys)
+                @POST("users")
+                func create(name: String) async throws
+
+                @POST("posts")
+                func post(title: String) async throws
+            }
+            """
+        } expansion: {
+            """
+            @JSON
+            @KeyMapping(.snakeCase)
+            protocol PrecedenceService {
+                @URLForm
+                @KeyMapping(.useDefaultKeys)
+                @POST("users")
+                func create(name: String) async throws
+
+                @POST("posts")
+                func post(title: String) async throws
+            }
+
+            struct PrecedenceServiceAPI: PrecedenceService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func create(name: String) async throws {
+                    var req = builder(method: "POST", path: "users")
+                    req.requestBodyEncoder = .urlForm(URLEncodedFormEncoder())
+                    req.keyMapping = .useDefaultKeys
+                    try req.addField("name", value: name)
+                    try await self.provider.request(&req).validate()
+                }
+
+                func post(title: String) async throws {
+                    var req = builder(method: "POST", path: "posts")
+                    try req.addField("title", value: title)
+                    try await self.provider.request(&req).validate()
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    var req = provider.newBuilder(method: method, path: path)
+                    req.requestBodyEncoder = .json(JSONEncoder())
+                    req.responseBodyDecoder = .json(JSONDecoder())
+                    req.keyMapping = .snakeCase
+                    return req
+                }
+            }
+            """
+        }
+    }
+
+    // MARK: - Return types
+
+    func testReturnTypes() {
+        // NOTE: current behavior — endpoints returning `PapyrusResponse` skip
+        // `res.validate()` entirely and return the raw response, unlike every
+        // other return type. Pinned as-is.
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol ReturnService {
+                @GET("none")
+                func none() async throws
+
+                @GET("void")
+                func void() async throws -> Void
+
+                @GET("raw")
+                func raw() async throws -> PapyrusResponse
+
+                @GET("decodable")
+                func decodable() async throws -> User
+
+                @GET("optional")
+                func optional() async throws -> User?
+            }
+            """
+        } expansion: {
+            """
+            protocol ReturnService {
+                @GET("none")
+                func none() async throws
+
+                @GET("void")
+                func void() async throws -> Void
+
+                @GET("raw")
+                func raw() async throws -> PapyrusResponse
+
+                @GET("decodable")
+                func decodable() async throws -> User
+
+                @GET("optional")
+                func optional() async throws -> User?
+            }
+
+            struct ReturnServiceAPI: ReturnService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func none() async throws {
+                    var req = builder(method: "GET", path: "none")
+                    try await self.provider.request(&req).validate()
+                }
+
+                func void() async throws -> Void {
+                    var req = builder(method: "GET", path: "void")
+                    try await self.provider.request(&req).validate()
+                }
+
+                func raw() async throws -> PapyrusResponse {
+                    var req = builder(method: "GET", path: "raw")
+                    return try await self.provider.request(&req)
+                }
+
+                func decodable() async throws -> User {
+                    var req = builder(method: "GET", path: "decodable")
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(User.self, using: req.responseBodyDecoder)
+                }
+
+                func optional() async throws -> User? {
+                    var req = builder(method: "GET", path: "optional")
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(User?.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    // MARK: - Access levels
+
+    func testPublicProtocol() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            public protocol PublicService {
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            public protocol PublicService {
+                @GET("users")
+                func list() async throws -> String
+            }
+
+            public struct PublicServiceAPI: PublicService {
+                private let provider: Papyrus.Provider
+
+                public init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                public func list() async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testExplicitInternalProtocol() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            internal protocol InternalService {
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            internal protocol InternalService {
+                @GET("users")
+                func list() async throws -> String
+            }
+
+            internal struct InternalServiceAPI: InternalService {
+                private let provider: Papyrus.Provider
+
+                internal init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                internal func list() async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    // MARK: - Preserved Swift attributes on generated functions
+
+    func testPreservedMainActor() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol MainActorService {
+                @MainActor
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol MainActorService {
+                @MainActor
+                @GET("users")
+                func list() async throws -> String
+            }
+
+            struct MainActorServiceAPI: MainActorService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                @MainActor func list() async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testPreservedUnknownAttribute() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol UnknownAttributeService {
+                @Foo
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol UnknownAttributeService {
+                @Foo
+                @GET("users")
+                func list() async throws -> String
+            }
+
+            struct UnknownAttributeServiceAPI: UnknownAttributeService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                @Foo func list() async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testPreservedAttributeStack() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol StackedService {
+                @discardableResult
+                @available(iOS 15.0, *)
+                @MainActor
+                @Foo
+                @GET("users")
+                func list() async throws -> Bool
+            }
+            """
+        } expansion: {
+            """
+            protocol StackedService {
+                @discardableResult
+                @available(iOS 15.0, *)
+                @MainActor
+                @Foo
+                @GET("users")
+                func list() async throws -> Bool
+            }
+
+            struct StackedServiceAPI: StackedService {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                @discardableResult @available(iOS 15.0, *) @MainActor @Foo func list() async throws -> Bool {
+                    var req = builder(method: "GET", path: "users")
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(Bool.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+}
