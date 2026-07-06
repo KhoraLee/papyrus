@@ -601,12 +601,10 @@ extension _URLEncodedFormDecoder {
         case .iso8601:
             if #available(macOS 10.12, iOS 10.0, watchOS 3.0, tvOS 10.0, *) {
                 let dateString = try unbox(node, as: String.self)
-                return try URLEncodedForm.iso8601Formatter.withLock { resource in
-                    guard let date = resource.date(from: dateString) else {
-                        throw DecodingError.dataCorrupted(.init(codingPath: self.codingPath, debugDescription: "Invalid date format"))
-                    }
-                    return date
+                guard let date = URLEncodedForm.iso8601Formatter.date(from: dateString) else {
+                    throw DecodingError.dataCorrupted(.init(codingPath: self.codingPath, debugDescription: "Invalid date format"))
                 }
+                return date
             } else {
                 preconditionFailure("ISO8601DateFormatter is unavailable on this platform")
             }

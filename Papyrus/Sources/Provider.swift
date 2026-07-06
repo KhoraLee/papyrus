@@ -1,7 +1,11 @@
 import Foundation
 
 /// Makes URL requests.
-public final class Provider: Sendable {
+// TODO: Temporarily `@unchecked` because `RequestModifier` does not yet
+// require `Sendable`, so `ResourceMutex<[any RequestModifier]>` is not
+// statically Sendable. Reverted to a compiler-verified `Sendable` conformance
+// in the follow-up commit that makes `RequestModifier: Sendable`.
+public final class Provider: @unchecked Sendable {
     public let baseURL: String
     public let http: any HTTPService
     public let provider: any CoderProvider

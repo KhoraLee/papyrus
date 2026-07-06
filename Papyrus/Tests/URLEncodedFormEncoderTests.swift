@@ -200,6 +200,31 @@ final class URLEncodedFormEncoderTests: XCTestCase {
         XCTAssertEqual(encoded, "d=1970-01-01T00%3A00%3A00Z")
     }
 
+    func testDateISO8601ConcurrentEncoding() async throws {
+        // The shared iso8601 formatter is used from many tasks at once; every
+        // encode must still produce the correct string (the formatter is
+        // serialized behind a lock internally).
+        let results = await withTaskGroup(of: String?.self) { group in
+            for i in 0..<100 {
+                group.addTask {
+                    let encoder = URLEncodedFormEncoder(dateEncodingStrategy: .iso8601)
+                    return try? encoder.encode(DateBox(d: Date(timeIntervalSince1970: TimeInterval(i))))
+                }
+            }
+            var collected: [String?] = []
+            for await result in group {
+                collected.append(result)
+            }
+            return collected
+        }
+
+        XCTAssertEqual(results.count, 100)
+        for result in results {
+            let encoded = try XCTUnwrap(result)
+            XCTAssertTrue(encoded.hasPrefix("d=1970-01-01T00%3A"), "Unexpected encoding: \(encoded)")
+        }
+    }
+
     func testDateFormatted() throws {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
