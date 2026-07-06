@@ -83,6 +83,27 @@ struct Declaration: ExpressibleByStringLiteral, Sendable {
         access("fileprivate")
     }
 
+    // MARK: Isolation
+
+    /// Prepends the `nonisolated` modifier so the member opts out of any
+    /// actor isolation inferred on its enclosing type (an `@MainActor`
+    /// protocol, or SE-0466 `defaultIsolation(MainActor.self)` modules).
+    ///
+    /// Member-level `nonisolated` is emitted instead of the type-level
+    /// modifier because generated code is compiled by the *client's*
+    /// compiler: the `nonisolated` type modifier requires Swift 6.1+, while
+    /// member-level `nonisolated` is accepted by every compiler this package
+    /// supports (5.9+).
+    func nonisolated(_ condition: Bool = true) -> Declaration {
+        guard condition else {
+            return self
+        }
+
+        var copy = self
+        copy.text = "nonisolated \(text)"
+        return copy
+    }
+
     // MARK: Attributes
 
     func attributes(_ attrs: [String]) -> Declaration {

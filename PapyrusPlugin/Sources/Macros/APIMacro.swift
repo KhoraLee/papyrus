@@ -17,7 +17,11 @@ public struct APIMacro: PeerMacro {
 
 extension API {
     func liveImplementation(suffix: String) throws -> Declaration {
-        Declaration("struct \(name)\(suffix): \(name)") {
+        // `Sendable` + member-level `nonisolated` let the generated struct be
+        // constructed, stored (e.g. in an actor), and called from any
+        // isolation domain — including clients compiled with an `@MainActor`
+        // protocol or SE-0466 default MainActor isolation.
+        Declaration("struct \(name)\(suffix): \(name), Sendable") {
 
             // 0. provider reference & init
 
@@ -27,12 +31,14 @@ extension API {
                 "self.provider = provider"
             }
             .access(access)
+            .nonisolated()
 
             // 1. live endpoint implementations
 
             for endpoint in endpoints {
                 endpoint.liveFunction()
                     .access(access)
+                    .nonisolated(!endpoint.preservesIsolationAttribute)
                     .attributes(endpoint.preservedAttributes)
             }
 
@@ -43,7 +49,7 @@ extension API {
                     "provider.newBuilder(method: method, path: path)"
                 } else {
                     "var req = provider.newBuilder(method: method, path: path)"
-                    
+
                     for modifier in attributes {
                         modifier.builderStatement()
                     }
@@ -52,8 +58,44 @@ extension API {
                 }
             }
             .private()
+            .nonisolated()
         }
         .access(access)
+    }
+}
+
+extension API.Endpoint {
+    /// Attribute names that are known to never affect actor isolation.
+    ///
+    /// Preserved attributes outside this list (`@MainActor`, or a custom
+    /// global actor such as `@SomeActor`) are conservatively treated as
+    /// isolation attributes: combining them with `nonisolated` on the same
+    /// member is a compile error, so `nonisolated` is skipped for that
+    /// member. This is knowingly imperfect — an unknown non-isolation
+    /// attribute also suppresses `nonisolated` — pending proper attribute
+    /// classification.
+    private static let knownNonIsolationAttributes: Set<String> = [
+        "available",
+        "backDeployed",
+        "discardableResult",
+        "inline",
+        "inlinable",
+        "objc",
+        "preconcurrency",
+        "usableFromInline",
+        "_disfavoredOverload",
+    ]
+
+    /// Whether any preserved attribute might isolate the generated member,
+    /// in which case emitting `nonisolated` alongside it would not compile.
+    var preservesIsolationAttribute: Bool {
+        preservedAttributes.contains { attribute in
+            // "@available(iOS 15.0, *)" -> "available"
+            let name = attribute
+                .dropFirst() // drop the "@"
+                .prefix { $0 != "(" && !$0.isWhitespace }
+            return !Self.knownNonIsolationAttributes.contains(String(name))
+        }
     }
 }
 

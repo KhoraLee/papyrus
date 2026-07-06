@@ -27,14 +27,14 @@ final class APIMacroGoldenTests: XCTestCase {
                 func user(id: Path<String>) async throws -> String
             }
 
-            struct PathServiceAPI: PathService {
+            struct PathServiceAPI: PathService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func user(id: Path<String>) async throws -> String {
+                nonisolated func user(id: Path<String>) async throws -> String {
                     var req = builder(method: "GET", path: "users/:id")
                     req.addParameter("id", value: id)
                     let res = try await self.provider.request(&req)
@@ -42,7 +42,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -66,14 +66,14 @@ final class APIMacroGoldenTests: XCTestCase {
                 func search(limit: Query<Int>) async throws -> String
             }
 
-            struct QueryServiceAPI: QueryService {
+            struct QueryServiceAPI: QueryService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func search(limit: Query<Int>) async throws -> String {
+                nonisolated func search(limit: Query<Int>) async throws -> String {
                     var req = builder(method: "GET", path: "users")
                     req.addQuery("limit", value: limit)
                     let res = try await self.provider.request(&req)
@@ -81,7 +81,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -105,14 +105,14 @@ final class APIMacroGoldenTests: XCTestCase {
                 func list(token: Header<String>) async throws -> String
             }
 
-            struct HeaderServiceAPI: HeaderService {
+            struct HeaderServiceAPI: HeaderService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func list(token: Header<String>) async throws -> String {
+                nonisolated func list(token: Header<String>) async throws -> String {
                     var req = builder(method: "GET", path: "users")
                     req.addHeader("token", value: token, convertToHeaderCase: true)
                     let res = try await self.provider.request(&req)
@@ -120,7 +120,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -144,14 +144,14 @@ final class APIMacroGoldenTests: XCTestCase {
                 func create(name: Field<String>) async throws -> String
             }
 
-            struct FieldServiceAPI: FieldService {
+            struct FieldServiceAPI: FieldService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func create(name: Field<String>) async throws -> String {
+                nonisolated func create(name: Field<String>) async throws -> String {
                     var req = builder(method: "POST", path: "users")
                     try req.addField("name", value: name)
                     let res = try await self.provider.request(&req)
@@ -159,7 +159,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -183,14 +183,14 @@ final class APIMacroGoldenTests: XCTestCase {
                 func create(user: Body<UserBody>) async throws -> String
             }
 
-            struct BodyServiceAPI: BodyService {
+            struct BodyServiceAPI: BodyService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func create(user: Body<UserBody>) async throws -> String {
+                nonisolated func create(user: Body<UserBody>) async throws -> String {
                     var req = builder(method: "POST", path: "users")
                     try req.setBody(user)
                     let res = try await self.provider.request(&req)
@@ -198,7 +198,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -222,14 +222,14 @@ final class APIMacroGoldenTests: XCTestCase {
                 func post(id: Path<Int>, draft: Query<Bool>, token: Header<String>, content: Body<PostBody>) async throws -> String
             }
 
-            struct MixedServiceAPI: MixedService {
+            struct MixedServiceAPI: MixedService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func post(id: Path<Int>, draft: Query<Bool>, token: Header<String>, content: Body<PostBody>) async throws -> String {
+                nonisolated func post(id: Path<Int>, draft: Query<Bool>, token: Header<String>, content: Body<PostBody>) async throws -> String {
                     var req = builder(method: "POST", path: "users/:id/posts")
                     req.addParameter("id", value: id)
                     req.addQuery("draft", value: draft)
@@ -240,7 +240,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -268,14 +268,14 @@ final class APIMacroGoldenTests: XCTestCase {
                 func list() async throws -> String
             }
 
-            struct HeadersServiceAPI: HeadersService {
+            struct HeadersServiceAPI: HeadersService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func list() async throws -> String {
+                nonisolated func list() async throws -> String {
                     var req = builder(method: "GET", path: "users")
                     req.addHeaders(["X-Custom": "Value"])
                     let res = try await self.provider.request(&req)
@@ -283,7 +283,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -309,14 +309,14 @@ final class APIMacroGoldenTests: XCTestCase {
                 func list() async throws -> String
             }
 
-            struct JSONServiceAPI: JSONService {
+            struct JSONServiceAPI: JSONService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func list() async throws -> String {
+                nonisolated func list() async throws -> String {
                     var req = builder(method: "GET", path: "users")
                     req.requestBodyEncoder = .json(JSONEncoder())
                     req.responseBodyDecoder = .json(JSONDecoder())
@@ -325,7 +325,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -351,14 +351,14 @@ final class APIMacroGoldenTests: XCTestCase {
                 func list() async throws -> String
             }
 
-            struct JSONCoderServiceAPI: JSONCoderService {
+            struct JSONCoderServiceAPI: JSONCoderService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func list() async throws -> String {
+                nonisolated func list() async throws -> String {
                     var req = builder(method: "GET", path: "users")
                     req.requestBodyEncoder = .json(myEncoder)
                     req.responseBodyDecoder = .json(myDecoder)
@@ -367,7 +367,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -393,21 +393,21 @@ final class APIMacroGoldenTests: XCTestCase {
                 func create(name: String) async throws
             }
 
-            struct URLFormServiceAPI: URLFormService {
+            struct URLFormServiceAPI: URLFormService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func create(name: String) async throws {
+                nonisolated func create(name: String) async throws {
                     var req = builder(method: "POST", path: "users")
                     req.requestBodyEncoder = .urlForm(URLEncodedFormEncoder())
                     try req.addField("name", value: name)
                     try await self.provider.request(&req).validate()
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -433,21 +433,21 @@ final class APIMacroGoldenTests: XCTestCase {
                 func upload(file: Part) async throws
             }
 
-            struct MultipartServiceAPI: MultipartService {
+            struct MultipartServiceAPI: MultipartService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func upload(file: Part) async throws {
+                nonisolated func upload(file: Part) async throws {
                     var req = builder(method: "POST", path: "uploads")
                     req.requestBodyEncoder = .multipart(MultipartEncoder())
                     try req.addField("file", value: file)
                     try await self.provider.request(&req).validate()
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -473,14 +473,14 @@ final class APIMacroGoldenTests: XCTestCase {
                 func list() async throws -> String
             }
 
-            struct KeyMappingServiceAPI: KeyMappingService {
+            struct KeyMappingServiceAPI: KeyMappingService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func list() async throws -> String {
+                nonisolated func list() async throws -> String {
                     var req = builder(method: "GET", path: "users")
                     req.keyMapping = .snakeCase
                     let res = try await self.provider.request(&req)
@@ -488,7 +488,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -514,14 +514,14 @@ final class APIMacroGoldenTests: XCTestCase {
                 func list() async throws -> String
             }
 
-            struct AuthorizationServiceAPI: AuthorizationService {
+            struct AuthorizationServiceAPI: AuthorizationService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func list() async throws -> String {
+                nonisolated func list() async throws -> String {
                     var req = builder(method: "GET", path: "users")
                     req.addAuthorization(.bearer("token"))
                     let res = try await self.provider.request(&req)
@@ -529,7 +529,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -565,27 +565,27 @@ final class APIMacroGoldenTests: XCTestCase {
                 func create(name: String) async throws
             }
 
-            struct SharedAttributesServiceAPI: SharedAttributesService {
+            struct SharedAttributesServiceAPI: SharedAttributesService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func list() async throws -> String {
+                nonisolated func list() async throws -> String {
                     var req = builder(method: "GET", path: "users")
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                func create(name: String) async throws {
+                nonisolated func create(name: String) async throws {
                     var req = builder(method: "POST", path: "users")
                     try req.addField("name", value: name)
                     try await self.provider.request(&req).validate()
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     var req = provider.newBuilder(method: method, path: path)
                     req.addHeaders(["X-Custom": "Value"])
                     req.addAuthorization(.bearer("token"))
@@ -629,14 +629,14 @@ final class APIMacroGoldenTests: XCTestCase {
                 func post(title: String) async throws
             }
 
-            struct PrecedenceServiceAPI: PrecedenceService {
+            struct PrecedenceServiceAPI: PrecedenceService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func create(name: String) async throws {
+                nonisolated func create(name: String) async throws {
                     var req = builder(method: "POST", path: "users")
                     req.requestBodyEncoder = .urlForm(URLEncodedFormEncoder())
                     req.keyMapping = .useDefaultKeys
@@ -644,13 +644,13 @@ final class APIMacroGoldenTests: XCTestCase {
                     try await self.provider.request(&req).validate()
                 }
 
-                func post(title: String) async throws {
+                nonisolated func post(title: String) async throws {
                     var req = builder(method: "POST", path: "posts")
                     try req.addField("title", value: title)
                     try await self.provider.request(&req).validate()
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     var req = provider.newBuilder(method: method, path: path)
                     req.requestBodyEncoder = .json(JSONEncoder())
                     req.responseBodyDecoder = .json(JSONDecoder())
@@ -707,43 +707,43 @@ final class APIMacroGoldenTests: XCTestCase {
                 func optional() async throws -> User?
             }
 
-            struct ReturnServiceAPI: ReturnService {
+            struct ReturnServiceAPI: ReturnService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func none() async throws {
+                nonisolated func none() async throws {
                     var req = builder(method: "GET", path: "none")
                     try await self.provider.request(&req).validate()
                 }
 
-                func void() async throws -> Void {
+                nonisolated func void() async throws -> Void {
                     var req = builder(method: "GET", path: "void")
                     try await self.provider.request(&req).validate()
                 }
 
-                func raw() async throws -> PapyrusResponse {
+                nonisolated func raw() async throws -> PapyrusResponse {
                     var req = builder(method: "GET", path: "raw")
                     return try await self.provider.request(&req)
                 }
 
-                func decodable() async throws -> User {
+                nonisolated func decodable() async throws -> User {
                     var req = builder(method: "GET", path: "decodable")
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(User.self, using: req.responseBodyDecoder)
                 }
 
-                func optional() async throws -> User? {
+                nonisolated func optional() async throws -> User? {
                     var req = builder(method: "GET", path: "optional")
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(User?.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -769,21 +769,21 @@ final class APIMacroGoldenTests: XCTestCase {
                 func list() async throws -> String
             }
 
-            public struct PublicServiceAPI: PublicService {
+            public struct PublicServiceAPI: PublicService, Sendable {
                 private let provider: Papyrus.Provider
 
-                public init(provider: Papyrus.Provider) {
+                nonisolated public init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                public func list() async throws -> String {
+                nonisolated public func list() async throws -> String {
                     var req = builder(method: "GET", path: "users")
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -807,21 +807,21 @@ final class APIMacroGoldenTests: XCTestCase {
                 func list() async throws -> String
             }
 
-            internal struct InternalServiceAPI: InternalService {
+            internal struct InternalServiceAPI: InternalService, Sendable {
                 private let provider: Papyrus.Provider
 
-                internal init(provider: Papyrus.Provider) {
+                nonisolated internal init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                internal func list() async throws -> String {
+                nonisolated internal func list() async throws -> String {
                     var req = builder(method: "GET", path: "users")
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -832,6 +832,8 @@ final class APIMacroGoldenTests: XCTestCase {
     // MARK: - Preserved Swift attributes on generated functions
 
     func testPreservedMainActor() {
+        // A preserved isolation attribute (@MainActor) must suppress the
+        // member-level `nonisolated` — combining both is a compile error.
         assertMacro(["API": APIMacro.self]) {
             """
             @API
@@ -849,10 +851,10 @@ final class APIMacroGoldenTests: XCTestCase {
                 func list() async throws -> String
             }
 
-            struct MainActorServiceAPI: MainActorService {
+            struct MainActorServiceAPI: MainActorService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
@@ -863,7 +865,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -872,6 +874,9 @@ final class APIMacroGoldenTests: XCTestCase {
     }
 
     func testPreservedUnknownAttribute() {
+        // NOTE: an unknown attribute could be a custom global actor, so it
+        // conservatively suppresses `nonisolated` as well (knowingly
+        // imperfect pending proper attribute classification).
         assertMacro(["API": APIMacro.self]) {
             """
             @API
@@ -889,10 +894,10 @@ final class APIMacroGoldenTests: XCTestCase {
                 func list() async throws -> String
             }
 
-            struct UnknownAttributeServiceAPI: UnknownAttributeService {
+            struct UnknownAttributeServiceAPI: UnknownAttributeService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
@@ -903,7 +908,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
@@ -935,10 +940,10 @@ final class APIMacroGoldenTests: XCTestCase {
                 func list() async throws -> Bool
             }
 
-            struct StackedServiceAPI: StackedService {
+            struct StackedServiceAPI: StackedService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
@@ -949,7 +954,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     return try res.decode(Bool.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }
