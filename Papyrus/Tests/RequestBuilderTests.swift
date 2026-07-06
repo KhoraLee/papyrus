@@ -17,6 +17,18 @@ final class RequestBuilderTests: XCTestCase {
         XCTAssertEqual(try req.fullURL().absoluteString, "foo/baz")
     }
 
+    func testHeaderCaseConversion() throws {
+        var req = RequestBuilder(baseURL: "foo", method: "GET", path: "/baz")
+        req.addHeader("contentType", value: "a")
+        req.addHeader("X-Custom", value: "b")
+        req.addHeader("Authorization", value: "c")
+        XCTAssertEqual(req.headers, [
+            "Content-Type": "a",
+            "X-Custom": "b",
+            "Authorization": "c",
+        ])
+    }
+
     func testMultipart() throws {
         var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
         let encoder = MultipartEncoder(boundary: UUID().uuidString)

@@ -264,8 +264,10 @@ public struct RequestBuilder {
 }
 
 extension String {
-    /// Converts a `camelCase` String to `Http-Header-Case`.
+    /// Converts a `camelCase` String to `Http-Header-Case`. Strings already
+    /// containing a `-` are assumed to be header case and returned unchanged.
     fileprivate func httpHeaderCase() -> String {
+        guard !contains("-") else { return self }
         let snakeCase = KeyMapping.snakeCase.encode(self)
         let kebabCase = snakeCase
             .components(separatedBy: "_")
