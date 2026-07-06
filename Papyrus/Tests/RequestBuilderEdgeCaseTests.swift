@@ -101,18 +101,13 @@ final class RequestBuilderEdgeCaseTests: XCTestCase {
         XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/items/5?next=a")
     }
 
-    func testPathParameterWithTwoQuestionMarksInStaticQueryThrows() throws {
-        // NOTE: current behavior — audit m2. `parameterizedPath()` uses
-        // `lastIndex(of: "?")` to find the start of a static query, so a "?"
-        // inside the query value (legal per RFC 3986) splits at the wrong
-        // place. The last component becomes ":id?next=a", `:id` is never
-        // found, and fullURL() throws. With `firstIndex` this would resolve
-        // to "items/5?next=a?b".
+    func testPathParameterWithQuestionMarkInsideStaticQueryValue() throws {
+        // A "?" inside a static query value is legal per RFC 3986; the static
+        // query starts at the FIRST "?", so the path parameter before it is
+        // still substituted.
         var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "items/:id?next=a?b")
         req.addParameter("id", value: "5")
-        XCTAssertThrowsError(try req.fullURL()) { error in
-            XCTAssertTrue(error is PapyrusError)
-        }
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/items/5?next=a?b")
     }
 
     // MARK: - Path Parameters

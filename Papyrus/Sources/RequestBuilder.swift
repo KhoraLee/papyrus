@@ -214,7 +214,7 @@ public struct RequestBuilder {
         var pathComponents = path.split(separator: "/")
         var staticQuery: Substring? = nil
 
-        if let lastComponent = pathComponents.last, let startOfQuery = lastComponent.lastIndex(of: "?") {
+        if let lastComponent = pathComponents.last, let startOfQuery = lastComponent.firstIndex(of: "?") {
             pathComponents.removeLast()
             staticQuery = lastComponent.suffix(from: startOfQuery)
             pathComponents.append(lastComponent.prefix(upTo: startOfQuery))
