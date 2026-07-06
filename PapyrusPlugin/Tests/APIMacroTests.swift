@@ -46,6 +46,42 @@ final class APIMacroTests: XCTestCase {
         }
     }
 
+    func testCustomHTTPMethod() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol Foo {
+                @HTTP("/bar", method: "OPTIONS")
+                func bar() async throws
+            }
+            """
+        } expansion: {
+            """
+            protocol Foo {
+                @HTTP("/bar", method: "OPTIONS")
+                func bar() async throws
+            }
+
+            struct FooAPI: Foo {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func bar() async throws {
+                    var req = builder(method: "OPTIONS", path: "/bar")
+                    try await self.provider.request(&req).validate()
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
     func testVoidReturn() {
         assertMacro(["API": APIMacro.self]) {
             """

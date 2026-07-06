@@ -95,8 +95,8 @@ extension API {
             }
 
             if name == "HTTP" {
-                method = list.first?.expression.description.withoutQuotes
-                path = list.dropFirst().first?.expression.description.withoutQuotes
+                path = list.first?.expression.description.withoutQuotes
+                method = list.dropFirst().first?.expression.description.withoutQuotes
             } else {
                 method = name
                 path = list.first?.expression.description.withoutQuotes
