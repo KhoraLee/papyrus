@@ -174,7 +174,8 @@ public struct RequestBuilder {
         body = .multipart(parts)
     }
 
-    public mutating func addField<E: Encodable>(_ key: String, value: E, mapKey: Bool = true) throws {
+    public mutating func addField<E: Encodable>(_ key: String, value: E?, mapKey: Bool = true) throws {
+        guard let value else { return }
         var fields: [ContentKey: ContentValue] = [:]
         if let body = body {
             guard case .fields(let existingFields) = body else {

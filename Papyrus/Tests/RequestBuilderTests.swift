@@ -395,6 +395,44 @@ final class RequestBuilderTests: XCTestCase {
             """)
     }
 
+    // MARK: - Nil Fields
+
+    func testNilFieldIsOmittedFromJSON() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        req.requestBodyEncoder = encoder
+
+        let missing: String? = nil
+        try req.addField("present", value: "here")
+        try req.addField("missing", value: missing)
+
+        let (body, _) = try req.bodyAndHeaders()
+        guard let body else {
+            XCTFail()
+            return
+        }
+
+        XCTAssertEqual(body.string, #"{"present":"here"}"#)
+    }
+
+    func testNilFieldIsOmittedFromURLForm() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
+        req.requestBodyEncoder = URLEncodedFormEncoder()
+
+        let missing: Int? = nil
+        try req.addField("present", value: "here")
+        try req.addField("missing", value: missing)
+
+        let (body, _) = try req.bodyAndHeaders()
+        guard let body else {
+            XCTFail()
+            return
+        }
+
+        XCTAssertEqual(body.string, "present=here")
+    }
+
     // MARK: - Throwing Instead of Crashing
 
     func testSetBodyTwiceThrows() throws {
