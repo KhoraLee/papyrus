@@ -119,6 +119,34 @@ final class RequestBuilderTests: XCTestCase {
         XCTAssertTrue(["a=one&b=two", "b=two&a=one"].contains(body.string))
     }
 
+    // MARK: - Content Headers
+
+    func testUserContentTypeIsNotOverwrittenByEncoder() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "POST", path: "/baz")
+        req.addHeader("Content-Type", value: "application/vnd.api+json")
+        try req.setBody(["a": "one"])
+        let (body, headers) = try req.bodyAndHeaders()
+        XCTAssertNotNil(body)
+        XCTAssertEqual(headers["Content-Type"], "application/vnd.api+json")
+    }
+
+    func testUserContentTypeIsRespectedCaseInsensitively() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "POST", path: "/baz")
+        req.addHeaders(["content-type": "application/vnd.api+json"])
+        try req.setBody(["a": "one"])
+        let (_, headers) = try req.bodyAndHeaders()
+        XCTAssertEqual(headers["content-type"], "application/vnd.api+json")
+        XCTAssertNil(headers["Content-Type"])
+    }
+
+    func testNoBodyOmitsContentTypeAndContentLength() throws {
+        let req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
+        let (body, headers) = try req.bodyAndHeaders()
+        XCTAssertNil(body)
+        XCTAssertNil(headers["Content-Type"])
+        XCTAssertNil(headers["Content-Length"])
+    }
+
     // MARK: - Percent Encoding Tests
 
     func testPathParameterPercentEncodesSlash() throws {

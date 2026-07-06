@@ -39,8 +39,6 @@ final class CurlEdgeCaseTests: XCTestCase {
         XCTAssertEqual(request.curl(sortedHeaders: true), """
         curl 'https://example.com/todos' \\
         -X GET \\
-        -H 'Content-Length: 0' \\
-        -H 'Content-Type: application/json' \\
         -H 'Note: it's'
         """)
     }

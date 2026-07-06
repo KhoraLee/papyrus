@@ -205,8 +205,22 @@ public struct RequestBuilder {
     public func bodyAndHeaders() throws -> (Data?, [String: String]) {
         let body = try bodyData()
         var headers = headers
-        headers["Content-Type"] = requestBodyEncoder.contentType
-        headers["Content-Length"] = "\(body?.count ?? 0)"
+        if let body {
+            // A user-set `Content-Type` (via addHeader / @Headers) wins over
+            // the encoder's. Note that for multipart requests the encoder's
+            // contentType carries the boundary, so overriding it is almost
+            // certainly a mistake — but the user's explicit header is
+            // respected uniformly.
+            let hasUserContentType = headers.keys.contains {
+                $0.caseInsensitiveCompare("Content-Type") == .orderedSame
+            }
+            if !hasUserContentType {
+                headers["Content-Type"] = requestBodyEncoder.contentType
+            }
+
+            headers["Content-Length"] = "\(body.count)"
+        }
+
         return (body, headers)
     }
 

@@ -11,9 +11,7 @@ final class CurlTests: XCTestCase {
         // Assert Multi Line
         XCTAssertEqual(request.curl(sortedHeaders: true), """
         curl 'foo/baz' \\
-        -X bar \\
-        -H 'Content-Length: 0' \\
-        -H 'Content-Type: application/json'
+        -X bar
         """)
     }
 
@@ -29,8 +27,6 @@ final class CurlTests: XCTestCase {
         XCTAssertEqual(normalizedCurl, """
         curl 'foo/baz' \\
         -X GET \\
-        -H 'Content-Length: 0' \\
-        -H 'Content-Type: application/json' \\
         -H 'Hello: There' \\
         -H 'High: Ground'
         """)
@@ -134,8 +130,6 @@ final class CurlTests: XCTestCase {
             XCTAssertEqual(resource, """
             curl 'foo/baz?Hello=There' \\
             -X GET \\
-            -H 'Content-Length: 0' \\
-            -H 'Content-Type: application/json' \\
             -H 'High: Ground'
             """)
         }
@@ -165,8 +159,6 @@ final class CurlTests: XCTestCase {
             XCTAssertEqual(resource, """
             curl 'foo/baz?Hello=There' \\
             -X GET \\
-            -H 'Content-Length: 0' \\
-            -H 'Content-Type: application/json' \\
             -H 'High: Ground'
             """)
         }

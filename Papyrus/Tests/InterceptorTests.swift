@@ -185,10 +185,9 @@ final class InterceptorTests: XCTestCase {
         let built = try XCTUnwrap(service.builtRequests.first)
         // Second modifier saw the first modifier's change: registration order.
         XCTAssertEqual(built.headers["X-Trace"], "first+second")
-        // Content headers are always stamped on the built request, even with
-        // no body (Content-Length 0, Content-Type from the body encoder).
-        XCTAssertEqual(built.headers["Content-Type"], "application/json")
-        XCTAssertEqual(built.headers["Content-Length"], "0")
+        // Requests without a body carry no content headers.
+        XCTAssertNil(built.headers["Content-Type"])
+        XCTAssertNil(built.headers["Content-Length"])
     }
 
     func testInitModifiersRunBeforeAddedModifiers() async throws {
