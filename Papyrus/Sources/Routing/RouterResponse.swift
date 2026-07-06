@@ -1,6 +1,6 @@
 import Foundation
 
-public struct RouterResponse {
+public struct RouterResponse: Sendable {
     public let status: Int
     public let headers: [String: String]
     public let body: Data?

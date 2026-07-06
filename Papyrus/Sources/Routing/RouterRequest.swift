@@ -1,6 +1,6 @@
 import Foundation
 
-public struct RouterRequest {
+public struct RouterRequest: Sendable {
     public let url: URL
     public let method: String
     public let headers: [String: String]
