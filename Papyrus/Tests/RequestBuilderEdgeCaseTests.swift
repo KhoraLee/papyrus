@@ -129,13 +129,15 @@ final class RequestBuilderEdgeCaseTests: XCTestCase {
         XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/users/1/posts/2")
     }
 
-    func testPathParameterAppearingTwiceOnlyReplacesFirstOccurrence() throws {
-        // NOTE: current behavior, possibly buggy — substitution uses
-        // `Array.firstIndex(of:)`, so only the first occurrence of a repeated
-        // template parameter is replaced; the second stays literal.
+    func testPathParameterAppearingTwiceReplacesAllOccurrences() throws {
         var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "a/:x/:x")
         req.addParameter("x", value: "1")
-        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/a/1/:x")
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/a/1/1")
+
+        // Mixed colon/curly spellings of the same parameter are all replaced.
+        var mixed = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "a/:x/{x}")
+        mixed.addParameter("x", value: "2")
+        XCTAssertEqual(try mixed.fullURL().absoluteString, "https://example.com/a/2/2")
     }
 
     func testPathParameterUnicodeValuePercentEncoded() throws {

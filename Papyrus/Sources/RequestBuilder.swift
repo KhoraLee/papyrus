@@ -221,14 +221,17 @@ public struct RequestBuilder {
         }
 
         return try parameters.reduce(into: pathComponents) { newPath, component in
-            let colonEscapedIndex = newPath.firstIndex(of: ":\(component.key)")
-            let curlyEscapedIndex = newPath.firstIndex(of: "{\(component.key)}")
-            guard let index = colonEscapedIndex ?? curlyEscapedIndex else {
+            let colonToken = ":\(component.key)"[...]
+            let curlyToken = "{\(component.key)}"[...]
+            let indices = newPath.indices.filter { newPath[$0] == colonToken || newPath[$0] == curlyToken }
+            guard !indices.isEmpty else {
                 throw PapyrusError("Tried to set path parameter `\(component.key)` but did not find `:\(component.key)` or `{\(component)}` in path `\(path)`.")
             }
 
             let encodedValue = component.value.addingPercentEncoding(withAllowedCharacters: .urlPathSegmentAllowed) ?? component.value
-            newPath[index] = encodedValue[...]
+            for index in indices {
+                newPath[index] = encodedValue[...]
+            }
         }.joined(separator: "/") + (staticQuery ?? "")
     }
 
