@@ -164,6 +164,25 @@ final class RequestBuilderTests: XCTestCase {
         XCTAssertNil(headers["Content-Type"])
     }
 
+    func testUserContentLengthIsNotOverwritten() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "POST", path: "/baz")
+        req.addHeader("Content-Length", value: "999")
+        try req.setBody(["a": "one"])
+        let (body, headers) = try req.bodyAndHeaders()
+        XCTAssertNotNil(body)
+        XCTAssertEqual(headers["Content-Length"], "999")
+    }
+
+    func testUserContentLengthIsRespectedCaseInsensitively() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "POST", path: "/baz")
+        req.addHeaders(["content-length": "999"])
+        try req.setBody(["a": "one"])
+        let (_, headers) = try req.bodyAndHeaders()
+        // The user's casing wins; no second, canonically-cased key is added.
+        XCTAssertEqual(headers["content-length"], "999")
+        XCTAssertNil(headers["Content-Length"])
+    }
+
     func testNoBodyOmitsContentTypeAndContentLength() throws {
         let req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
         let (body, headers) = try req.bodyAndHeaders()

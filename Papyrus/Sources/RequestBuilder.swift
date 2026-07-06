@@ -218,7 +218,15 @@ public struct RequestBuilder {
                 headers["Content-Type"] = requestBodyEncoder.contentType
             }
 
-            headers["Content-Length"] = "\(body.count)"
+            // Same case-insensitive gate for `Content-Length`: if the user
+            // set it under any casing, don't emit a second, differently-cased
+            // key (URLRequest would pick one nondeterministically).
+            let hasUserContentLength = headers.keys.contains {
+                $0.caseInsensitiveCompare("Content-Length") == .orderedSame
+            }
+            if !hasUserContentLength {
+                headers["Content-Length"] = "\(body.count)"
+            }
         }
 
         return (body, headers)
