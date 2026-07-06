@@ -1151,6 +1151,67 @@ final class APIMacroGoldenTests: XCTestCase {
         }
     }
 
+    // MARK: - Supported protocol shapes (MC-C8)
+
+    func testFunctionOnlyProtocolWithInheritanceExpandsCleanly() {
+        // Protocol inheritance (`: Sendable`) is deliberately allowed with
+        // no diagnostic — it is a recommended pattern, and inherited
+        // protocols with extension-provided defaults work fine. Typealiases
+        // are not requirements and are inherited by the generated type.
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol CleanService: Sendable {
+                typealias ID = String
+
+                @GET("users/:id")
+                func user(id: Path<String>) async throws -> String
+
+                @POST("users")
+                func create(name: String) async throws
+            }
+            """
+        } expansion: {
+            """
+            protocol CleanService: Sendable {
+                typealias ID = String
+
+                @GET("users/:id")
+                func user(id: Path<String>) async throws -> String
+
+                @POST("users")
+                func create(name: String) async throws
+            }
+
+            struct CleanServiceAPI: CleanService, Sendable {
+                private let provider: Papyrus.Provider
+
+                nonisolated init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                nonisolated func user(id: Path<String>) async throws -> String {
+                    var req = builder(method: "GET", path: "users/:id")
+                    req.addParameter("id", value: id)
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                nonisolated func create(name: String) async throws {
+                    var req = builder(method: "POST", path: "users")
+                    try req.addField("name", value: name)
+                    try await self.provider.request(&req).validate()
+                }
+
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
     // MARK: - Generic functions (MC-C4)
 
     func testGenericReturn() {

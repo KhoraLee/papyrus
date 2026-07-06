@@ -22,6 +22,158 @@ final class APIMacroTests: XCTestCase {
         }
     }
 
+    // MARK: - Unsupported protocol members (MC-C8)
+
+    func testPropertyRequirementNotSupported() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol Foo {
+                var name: String { get }
+
+                @GET("/bar")
+                func bar() async throws -> String
+            }
+            """
+        } diagnostics: {
+            """
+            @API
+            protocol Foo {
+                var name: String { get }
+                ┬───────────────────────
+                ╰─ 🛑 Papyrus protocols can only contain function requirements; property requirements are not supported.
+
+                @GET("/bar")
+                func bar() async throws -> String
+            }
+            """
+        }
+    }
+
+    func testInitializerRequirementNotSupported() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol Foo {
+                init(name: String)
+            }
+            """
+        } diagnostics: {
+            """
+            @API
+            protocol Foo {
+                init(name: String)
+                ┬─────────────────
+                ╰─ 🛑 Papyrus protocols can only contain function requirements; initializer requirements are not supported.
+            }
+            """
+        }
+    }
+
+    func testSubscriptRequirementNotSupported() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol Foo {
+                subscript(index: Int) -> String { get }
+            }
+            """
+        } diagnostics: {
+            """
+            @API
+            protocol Foo {
+                subscript(index: Int) -> String { get }
+                ┬──────────────────────────────────────
+                ╰─ 🛑 Papyrus protocols can only contain function requirements; subscript requirements are not supported.
+            }
+            """
+        }
+    }
+
+    func testAssociatedTypeRequirementNotSupported() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol Foo {
+                associatedtype ID: Codable
+            }
+            """
+        } diagnostics: {
+            """
+            @API
+            protocol Foo {
+                associatedtype ID: Codable
+                ┬─────────────────────────
+                ╰─ 🛑 Papyrus protocols can only contain function requirements; associatedtype requirements are not supported (Papyrus protocols cannot be generic).
+            }
+            """
+        }
+    }
+
+    func testStaticFunctionRequirementNotSupported() {
+        // Static functions are `FunctionDeclSyntax` too, so they used to
+        // slip through parsing and generate an instance-method non-witness.
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol Foo {
+                @GET("/bar")
+                static func bar() async throws -> String
+            }
+            """
+        } diagnostics: {
+            """
+            @API
+            protocol Foo {
+                @GET("/bar")
+                static func bar() async throws -> String
+                ┬─────
+                ╰─ 🛑 Papyrus protocols can only contain function requirements; static function requirements are not supported.
+            }
+            """
+        }
+    }
+
+    func testAllUnsupportedMembersDiagnosedAtOnce() {
+        // Every unsupported member is reported in a single expansion pass,
+        // not one-error-at-a-time.
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol Foo {
+                associatedtype ID
+                var name: String { get }
+                init(name: String)
+                subscript(index: Int) -> String { get }
+
+                @GET("/bar")
+                func bar() async throws -> String
+            }
+            """
+        } diagnostics: {
+            """
+            @API
+            protocol Foo {
+                associatedtype ID
+                ┬────────────────
+                ╰─ 🛑 Papyrus protocols can only contain function requirements; associatedtype requirements are not supported (Papyrus protocols cannot be generic).
+                var name: String { get }
+                ┬───────────────────────
+                ╰─ 🛑 Papyrus protocols can only contain function requirements; property requirements are not supported.
+                init(name: String)
+                ┬─────────────────
+                ╰─ 🛑 Papyrus protocols can only contain function requirements; initializer requirements are not supported.
+                subscript(index: Int) -> String { get }
+                ┬──────────────────────────────────────
+                ╰─ 🛑 Papyrus protocols can only contain function requirements; subscript requirements are not supported.
+
+                @GET("/bar")
+                func bar() async throws -> String
+            }
+            """
+        }
+    }
+
     func testMultipleHTTPMethodsNotAllowed() {
         assertMacro(["API": APIMacro.self]) {
             """

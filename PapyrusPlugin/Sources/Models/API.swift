@@ -70,6 +70,8 @@ extension API {
     }
 
     private static func parse(_ proto: ProtocolDeclSyntax) throws -> API {
+        try validateMembers(proto)
+
         return API(
             name: proto.protocolName,
             access: proto.access,
@@ -77,6 +79,61 @@ extension API {
             swiftAttributes: proto.protocolAttributes.compactMap { SwiftAttribute($0) },
             endpoints: try proto.functions.map( { try parse($0) })
         )
+    }
+
+    /// Papyrus can only generate witnesses for instance function
+    /// requirements (MC-C8). Every other requirement kind used to be
+    /// silently ignored, leaving the generated type to fail conformance
+    /// with no explanation; each one is now diagnosed explicitly — all in
+    /// one pass, anchored at the offending member.
+    ///
+    /// Deliberately NOT diagnosed:
+    /// - Protocol inheritance (`protocol Foo: Sendable`): a recommended
+    ///   pattern. Inherited protocols whose requirements have
+    ///   extension-provided defaults work fine with the generated types.
+    /// - `typealias`es: not requirements; conformers inherit them.
+    private static func validateMembers(_ proto: ProtocolDeclSyntax) throws {
+        var diagnostics: [Diagnostic] = []
+
+        func unsupported(_ kind: String, detail: String = "", at node: some SyntaxProtocol) {
+            let message = PapyrusDiagnostic(
+                "Papyrus protocols can only contain function requirements; \(kind) requirements are not supported\(detail).",
+                id: "unsupportedProtocolMember",
+                severity: .error
+            )
+            diagnostics.append(message.at(node))
+        }
+
+        for member in proto.memberBlock.members {
+            let decl = member.decl
+            if let function = decl.as(FunctionDeclSyntax.self) {
+                // Static functions are `FunctionDeclSyntax` too, so they
+                // used to slip through parsing and generate an
+                // instance-method non-witness.
+                let staticModifier = function.modifiers.first {
+                    $0.name.tokenKind == .keyword(.static) || $0.name.tokenKind == .keyword(.class)
+                }
+                if let staticModifier {
+                    unsupported("static function", at: staticModifier)
+                }
+            } else if decl.is(VariableDeclSyntax.self) {
+                unsupported("property", at: decl)
+            } else if decl.is(InitializerDeclSyntax.self) {
+                unsupported("initializer", at: decl)
+            } else if decl.is(SubscriptDeclSyntax.self) {
+                unsupported("subscript", at: decl)
+            } else if decl.is(AssociatedTypeDeclSyntax.self) {
+                unsupported(
+                    "associatedtype",
+                    detail: " (Papyrus protocols cannot be generic)",
+                    at: decl
+                )
+            }
+        }
+
+        guard diagnostics.isEmpty else {
+            throw DiagnosticsError(diagnostics: diagnostics)
+        }
     }
 
     private static func parse(_ function: FunctionDeclSyntax) throws -> API.Endpoint {
