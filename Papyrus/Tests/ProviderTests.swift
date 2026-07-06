@@ -9,6 +9,23 @@ final class ProviderTests: XCTestCase {
         XCTAssertEqual(req.method, "bar")
         XCTAssertEqual(req.path, "baz")
     }
+
+    func testNewBuilderUsesCustomCoderProvider() {
+        let provider = Provider(
+            baseURL: "foo",
+            http: TestHTTPService(),
+            provider: URLFormCoderProvider()
+        )
+        let req = provider.newBuilder(method: "POST", path: "baz")
+        XCTAssertEqual(req.requestBodyEncoder.contentType, "application/x-www-form-urlencoded")
+    }
+}
+
+private struct URLFormCoderProvider: CoderProvider {
+    func provideHttpBodyEncoder() -> any HTTPBodyEncoder { .urlForm() }
+    func provideHttpBodyDecoder() -> any HTTPBodyDecoder { .urlForm() }
+    func provideQueryEncoder() -> URLEncodedFormEncoder { URLEncodedFormEncoder() }
+    func provideQueryDecoder() -> URLEncodedFormDecoder { URLEncodedFormDecoder() }
 }
 
 private struct TestHTTPService: HTTPService {

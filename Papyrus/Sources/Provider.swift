@@ -23,7 +23,7 @@ public final class Provider: Sendable {
     }
 
     public func newBuilder(method: String, path: String) -> RequestBuilder {
-        RequestBuilder(baseURL: baseURL, method: method, path: path)
+        RequestBuilder(baseURL: baseURL, method: method, path: path, provider: provider)
     }
 
     public func add(interceptor: any Interceptor) {
