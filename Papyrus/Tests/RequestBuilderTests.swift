@@ -119,6 +119,52 @@ final class RequestBuilderTests: XCTestCase {
         XCTAssertTrue(["a=one&b=two", "b=two&a=one"].contains(body.string))
     }
 
+    // MARK: - Percent Encoding Tests
+
+    func testPathParameterPercentEncodesSlash() throws {
+        var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "bar/:baz")
+        req.addParameter("baz", value: "a/b")
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/bar/a%2Fb")
+    }
+
+    func testPathParameterPercentEncodesQuestionMarkAndHash() throws {
+        var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "bar/:baz")
+        req.addParameter("baz", value: "a?b#c")
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/bar/a%3Fb%23c")
+    }
+
+    func testPathParameterPercentEncodesSpace() throws {
+        var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "bar/:baz")
+        req.addParameter("baz", value: "a b")
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/bar/a%20b")
+    }
+
+    func testQueryArrayKeyBracketsArePercentEncoded() throws {
+        // Assert the raw encoder output; some platforms leniently auto-encode
+        // invalid characters in `URL(string:)`, masking unencoded brackets.
+        let queryString: String = try URLEncodedFormEncoder().encode(["a": ["one", "two"]])
+        XCTAssertEqual(queryString, "a%5B%5D=one&a%5B%5D=two")
+
+        var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "baz")
+        req.addQuery("a", value: ["one", "two"])
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/baz?a%5B%5D=one&a%5B%5D=two")
+    }
+
+    func testQueryNestedDictionaryKeyIsPercentEncoded() throws {
+        let queryString: String = try URLEncodedFormEncoder().encode(["filter": ["min max": "1&2"]])
+        XCTAssertEqual(queryString, "filter%5Bmin%20max%5D=1%262")
+
+        var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "baz")
+        req.addQuery("filter", value: ["min max": "1&2"])
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/baz?filter%5Bmin%20max%5D=1%262")
+    }
+
+    func testQueryValueWithReservedCharactersIsPercentEncoded() throws {
+        var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "baz")
+        req.addQuery("q", value: "a b&c=d")
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/baz?q=a%20b%26c%3Dd")
+    }
+
     // MARK: - Encoding Strategy Tests
 
     func testJSONDateEncodingStrategyISO8601() throws {

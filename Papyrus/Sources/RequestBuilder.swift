@@ -226,7 +226,8 @@ public struct RequestBuilder {
                 throw PapyrusError("Tried to set path parameter `\(component.key)` but did not find `:\(component.key)` or `{\(component)}` in path `\(path)`.")
             }
 
-            newPath[index] = component.value[...]
+            let encodedValue = component.value.addingPercentEncoding(withAllowedCharacters: .urlPathSegmentAllowed) ?? component.value
+            newPath[index] = encodedValue[...]
         }.joined(separator: "/") + (staticQuery ?? "")
     }
 
@@ -274,6 +275,13 @@ public struct RequestBuilder {
         let dict = try mappedDictionary(of: queries)
         return try prefix + queryEncoder.encode(dict)
     }
+}
+
+extension CharacterSet {
+    /// Characters allowed in a single URL path segment: `.urlPathAllowed`
+    /// without `/`, so that path parameter values cannot inject extra
+    /// path components.
+    fileprivate static let urlPathSegmentAllowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))
 }
 
 extension String {

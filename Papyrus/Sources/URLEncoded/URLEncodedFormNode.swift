@@ -98,23 +98,29 @@ enum URLEncodedFormNode: CustomStringConvertible, Equatable {
             return string.map { "\(prefix)=\($0.percentEncoded)" } ?? "\(prefix)"
         case .array(let array):
             return array.values.map {
-                $0.encode("\(prefix)[]")
+                $0.encode("\(prefix)%5B%5D")
             }.joined(separator: "&")
         case .map(let map):
             if prefix.count == 0 {
                 return map.values.map {
-                    $0.value.encode("\($0.key)")
+                    $0.value.encode(Self.percentEncode($0.key))
                 }
                 .filter { !$0.isEmpty }
                 .joined(separator: "&")
             } else {
                 return map.values.map {
-                    $0.value.encode("\(prefix)[\($0.key)]")
+                    $0.value.encode("\(prefix)%5B\(Self.percentEncode($0.key))%5D")
                 }
                 .filter { !$0.isEmpty }
                 .joined(separator: "&")
             }
         }
+    }
+
+    /// Percent encode a key the same way values are encoded, including the
+    /// `[` and `]` used for array/nested keys which are reserved per RFC 3986.
+    private static func percentEncode(_ key: String) -> String {
+        key.addingPercentEncoding(withAllowedCharacters: URLEncodedForm.unreservedCharacters) ?? key
     }
 
     struct NodeValue: Equatable {
