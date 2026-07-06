@@ -19,7 +19,8 @@ extension JSONDecoder: HTTPBodyDecoder {
         new.dataDecodingStrategy = dataDecodingStrategy
         new.dateDecodingStrategy = dateDecodingStrategy
         new.nonConformingFloatDecodingStrategy = nonConformingFloatDecodingStrategy
-#if os(Linux)
+#if canImport(FoundationNetworking)
+// swift-corelibs-foundation's JSONDecoder doesn't have these properties.
 #else
         if #available(iOS 15.0, macOS 12.0, tvOS 15.0, watchOS 8.0, *) {
             new.assumesTopLevelDictionary = assumesTopLevelDictionary

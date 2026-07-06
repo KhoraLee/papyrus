@@ -1,5 +1,5 @@
 import Foundation
-#if os(Linux)
+#if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
 
@@ -29,7 +29,7 @@ extension URLSession: HTTPService {
             return _Response(request: nil, response: nil, error: error, body: nil)
         }
 
-#if os(Linux) // Linux doesn't have access to async URLSession APIs
+#if canImport(FoundationNetworking) // corelibs-foundation platforms don't have access to async URLSession APIs
         return await withCheckedContinuation { continuation in
             dataTask(with: urlRequest) { data, response, error in
                 let response = _Response(request: urlRequest, response: response, error: error, body: data)
