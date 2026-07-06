@@ -29,7 +29,9 @@ enum URLEncodedFormNode: CustomStringConvertible, Equatable {
         let node = Self.map(.init(keyMapping: keyMapping))
         try split.forEach {
             if let equals = $0.firstIndex(of: "=") {
-                let before = $0[..<equals].removingPercentEncoding
+                // "+" means space in both keys and values; convert before
+                // percent-decoding so an encoded "%2B" stays a literal "+".
+                let before = $0[..<equals].replacingOccurrences(of: "+", with: " ").removingPercentEncoding
                 let afterEquals = $0.index(after: equals)
                 let after = $0[afterEquals...].replacingOccurrences(of: "+", with: " ")
                 guard let key = before else { throw Error.failedToDecode("Failed to percent decode \($0)") }

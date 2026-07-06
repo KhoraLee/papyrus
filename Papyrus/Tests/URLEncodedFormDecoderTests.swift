@@ -164,13 +164,15 @@ final class URLEncodedFormDecoderTests: XCTestCase {
         XCTAssertEqual(decoded.name, "x")
     }
 
-    func testPlusDecodesAsSpaceInValuesOnly() throws {
+    func testPlusDecodesAsSpaceInKeysAndValues() throws {
         let decoder = URLEncodedFormDecoder()
         XCTAssertEqual(try decoder.decode(StringBox.self, from: "s=a+b").s, "a b")
 
-        // NOTE: current behavior, possibly buggy — "+" in KEYS is NOT
-        // converted to a space (only values get the "+" -> " " treatment).
-        XCTAssertEqual(try decoder.decode([String: String].self, from: "a+b=c+d"), ["a+b": "c d"])
+        // "+" converts to a space in KEYS the same way it does in values.
+        XCTAssertEqual(try decoder.decode([String: String].self, from: "a+b=c+d"), ["a b": "c d"])
+
+        // A percent-encoded plus ("%2B") stays a literal "+" in both.
+        XCTAssertEqual(try decoder.decode([String: String].self, from: "a%2Bb=c%2Bd"), ["a+b": "c+d"])
     }
 
     func testPercentEncodedKeysAndValuesAreDecoded() throws {
