@@ -960,12 +960,12 @@ final class APIMacroGoldenTests: XCTestCase {
         }
     }
 
-    func testProtocolLevelMainActorSuppressesAllNonisolated() {
-        // Conservative handling of an isolated protocol: `@MainActor` is
-        // preserved on the generated struct and every member-level
-        // `nonisolated` is suppressed — emitting both on one type would
-        // conflict. The un-isolated common case keeps the member-level
-        // `nonisolated` scheme.
+    func testProtocolLevelMainActorNotPropagated() {
+        // A `@MainActor protocol` must NOT isolate the generated struct:
+        // every endpoint is `async throws`, and a `nonisolated` async member
+        // legally witnesses a `@MainActor` async requirement — so the struct
+        // stays nonisolated and remains constructible and callable from any
+        // isolation domain (verified C3-2 acceptance scenario (a)).
         assertMacro(["API": APIMacro.self]) {
             """
             @API
@@ -983,21 +983,21 @@ final class APIMacroGoldenTests: XCTestCase {
                 func list() async throws -> String
             }
 
-            @MainActor struct IsolatedServiceAPI: IsolatedService, Sendable {
+            struct IsolatedServiceAPI: IsolatedService, Sendable {
                 private let provider: Papyrus.Provider
 
-                init(provider: Papyrus.Provider) {
+                nonisolated init(provider: Papyrus.Provider) {
                     self.provider = provider
                 }
 
-                func list() async throws -> String {
+                nonisolated func list() async throws -> String {
                     var req = builder(method: "GET", path: "users")
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(String.self, using: req.responseBodyDecoder)
                 }
 
-                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
                     provider.newBuilder(method: method, path: path)
                 }
             }

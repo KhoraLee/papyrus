@@ -296,11 +296,13 @@ final class MockMacroGoldenTests: XCTestCase {
         }
     }
 
-    func testMockProtocolLevelMainActorSuppressesAllNonisolated() {
-        // Conservative handling of an isolated protocol: `@MainActor` is
-        // preserved on the generated class and every member-level
-        // `nonisolated` is suppressed — emitting both on one type would
-        // conflict.
+    func testMockProtocolLevelMainActorNotPropagated() {
+        // A `@MainActor protocol` must NOT isolate the generated mock:
+        // every endpoint is `async throws`, and a `nonisolated` async member
+        // legally witnesses a `@MainActor` async requirement — so the class
+        // stays nonisolated and `init(notMockedError:)` / `mockList(mock:)`
+        // remain callable from any isolation domain (verified C3-2
+        // acceptance scenario (a)).
         assertMacro(["Mock": MockMacro.self]) {
             """
             @Mock
@@ -318,15 +320,15 @@ final class MockMacroGoldenTests: XCTestCase {
                 func list() async throws -> String
             }
 
-            @MainActor final class IsolatedServiceMock: IsolatedService, Sendable {
+            final class IsolatedServiceMock: IsolatedService, Sendable {
                 private let notMockedError: any Error
                 private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])
 
-                init(notMockedError: any Error = PapyrusError("Not mocked")) {
+                nonisolated init(notMockedError: any Error = PapyrusError("Not mocked")) {
                     self.notMockedError = notMockedError
                 }
 
-                func list() async throws -> String {
+                nonisolated func list() async throws -> String {
                     let mocker = mocks.withLock { resource in
                         resource["list"] as? @Sendable () async throws -> String
                     }
@@ -336,7 +338,7 @@ final class MockMacroGoldenTests: XCTestCase {
                     return try await mocker()
                 }
 
-                func mockList(mock: @escaping @Sendable () async throws -> String) {
+                nonisolated func mockList(mock: @escaping @Sendable () async throws -> String) {
                     mocks.withLock { resource in
                         resource["list"] = mock
                     }

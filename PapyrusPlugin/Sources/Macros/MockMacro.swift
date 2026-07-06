@@ -38,14 +38,14 @@ extension API {
         in context: some MacroExpansionContext
     ) throws -> Declaration {
         try validateMockable()
-        // Protocol-level Swift attributes propagate onto the generated type
-        // (MC-C9), exactly like APIMacro's struct.
-        let typeAttributes = swiftAttributes.preserved(diagnosing: context)
-        // Conservative handling of an isolated protocol (`@MainActor
-        // protocol`): the isolation attribute is preserved on the generated
-        // class, and every member-level `nonisolated` below is suppressed —
-        // emitting both on one type would conflict.
-        let isolatedType = swiftAttributes.suppressesNonisolated
+        // Isolation-safe protocol-level Swift attributes propagate onto the
+        // generated type (MC-C9), exactly like APIMacro's struct.
+        // Protocol-level *isolation* (`@MainActor protocol`) is NOT
+        // mirrored onto the class and does not suppress the members'
+        // `nonisolated`: a `nonisolated` async member legally witnesses an
+        // isolated async requirement, so the mock stays constructible and
+        // registerable from any isolation domain.
+        let typeAttributes = swiftAttributes.preservedOnType(diagnosing: context)
 
         // `Sendable` + member-level `nonisolated` let the generated mock be
         // constructed, stored (e.g. in an actor), and called from any
@@ -62,7 +62,7 @@ extension API {
                 "self.notMockedError = notMockedError"
             }
             .access(access)
-            .nonisolated(!isolatedType)
+            .nonisolated()
 
             for endpoint in endpoints {
                 // The witness function follows APIMacro's preservation rule:
@@ -70,7 +70,7 @@ extension API {
                 // `nonisolated` when one of them may isolate it.
                 endpoint.mockFunction()
                     .access(access)
-                    .nonisolated(!isolatedType && !endpoint.swiftAttributes.suppressesNonisolated)
+                    .nonisolated(!endpoint.swiftAttributes.suppressesNonisolated)
                     .attributes(endpoint.swiftAttributes.preserved(diagnosing: context))
 
                 // The registration helper is not a witness: it only carries
@@ -80,7 +80,7 @@ extension API {
                 // isolation domain.
                 endpoint.mockerFunction()
                     .access(access)
-                    .nonisolated(!isolatedType)
+                    .nonisolated()
                     .attributes(endpoint.swiftAttributes.knownSafeTexts)
             }
         }

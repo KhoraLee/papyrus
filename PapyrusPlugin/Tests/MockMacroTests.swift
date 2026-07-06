@@ -169,6 +169,67 @@ final class MockMacroTests: XCTestCase {
         }
     }
 
+    func testMockUnknownProtocolAttributeDroppedWithWarning() {
+        // Parity with @API: an unrecognized protocol-level attribute is not
+        // propagated to the generated mock (its `nonisolated` members
+        // legally witness isolated async requirements), with the same
+        // warning.
+        assertMacro(["Mock": MockMacro.self]) {
+            """
+            @Mock
+            @Foo
+            protocol UnknownService {
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } diagnostics: {
+            """
+            @Mock
+            @Foo
+            ┬───
+            ╰─ ⚠️ '@Foo' is not propagated from the protocol to the generated type: Papyrus does not recognize it. If it is a global actor, the generated type still conforms — its nonisolated async members satisfy isolated async requirements.
+            protocol UnknownService {
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            @Foo
+            protocol UnknownService {
+                @GET("users")
+                func list() async throws -> String
+            }
+
+            final class UnknownServiceMock: UnknownService, Sendable {
+                private let notMockedError: any Error
+                private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])
+
+                nonisolated init(notMockedError: any Error = PapyrusError("Not mocked")) {
+                    self.notMockedError = notMockedError
+                }
+
+                nonisolated func list() async throws -> String {
+                    let mocker = mocks.withLock { resource in
+                        resource["list"] as? @Sendable () async throws -> String
+                    }
+                    guard let mocker else {
+                        throw notMockedError
+                    }
+                    return try await mocker()
+                }
+
+                nonisolated func mockList(mock: @escaping @Sendable () async throws -> String) {
+                    mocks.withLock { resource in
+                        resource["list"] = mock
+                    }
+                }
+            }
+            """
+        }
+    }
+
     func testMockerIsInvokedOutsideTheLock() {
         assertMacro(["Mock": MockMacro.self]) {
             """

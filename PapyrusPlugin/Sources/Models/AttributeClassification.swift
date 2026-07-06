@@ -28,16 +28,29 @@ enum AttributeClassification {
     /// `nonisolated` stays.
     case knownSafe
 
-    /// `@MainActor` — or any unrecognized attribute, which could be a
-    /// custom global actor. Preserved verbatim AND suppresses the
-    /// member-level `nonisolated`, which cannot be combined with an
-    /// isolation attribute.
+    /// `@MainActor` — the standard global actor, known to isolate. On a
+    /// *function* it is preserved verbatim and suppresses that member's
+    /// `nonisolated` (the two cannot be combined). On the *protocol* it is
+    /// dropped from the generated type, silently: every Papyrus endpoint is
+    /// `async throws`, and a `nonisolated` async member legally witnesses a
+    /// `@MainActor` async requirement, so the generated type conforms
+    /// without inheriting the isolation — and stays constructible and
+    /// callable from any isolation domain.
+    case isolating
+
+    /// Any unrecognized attribute, which could be a custom global actor.
+    /// On a *function* it takes the same conservative path as `isolating`:
+    /// preserved verbatim AND suppresses the member-level `nonisolated`,
+    /// which cannot be combined with an isolation attribute. Knowingly
+    /// imperfect — an unknown *non*-isolation attribute also suppresses
+    /// `nonisolated`.
     ///
-    /// This formalizes the conservative rule previously hardcoded in
-    /// `APIMacro`: a witness must match its requirement's isolation, and
-    /// custom global actors cannot be enumerated, so every unknown
-    /// attribute is treated as potentially isolating. Knowingly imperfect —
-    /// an unknown *non*-isolation attribute also suppresses `nonisolated`.
+    /// On the *protocol* it is dropped from the generated type — protocol
+    /// scope gives no hint what re-emitting it on a struct/class would
+    /// mean — but with a warning, unlike `isolating`: if it *is* a global
+    /// actor the nonisolated-witness scheme makes dropping safe, but
+    /// Papyrus cannot know that, so the user is told instead of losing the
+    /// attribute silently.
     case potentiallyIsolating
 }
 
@@ -52,6 +65,8 @@ extension AttributeClassification {
             .incompatible(reason: reason)
         } else if Self.knownSafeNames.contains(name) {
             .knownSafe
+        } else if Self.isolatingNames.contains(name) {
+            .isolating
         } else {
             .potentiallyIsolating
         }
@@ -76,6 +91,11 @@ extension AttributeClassification {
         "inlinable": "the generated body references private members",
         "_transparent": "the generated body references private members",
     ]
+
+    /// Attribute names known to isolate the declaration they are attached
+    /// to. `@MainActor` is the only standard global actor; custom global
+    /// actors cannot be enumerated and land in `potentiallyIsolating`.
+    private static let isolatingNames: Set<String> = ["MainActor"]
 
     /// Attribute names that are known to never affect actor isolation.
     private static let knownSafeNames: Set<String> = [
@@ -130,19 +150,51 @@ extension [SwiftAttribute] {
         }
     }
 
-    /// The attribute spellings to re-emit on the generated declaration,
-    /// warning once for each known-incompatible attribute dropped on the
-    /// way.
+    /// The attribute spellings to re-emit on a generated *member* from the
+    /// requirement function's own attributes, warning once for each
+    /// known-incompatible attribute dropped on the way. A witness must
+    /// match its requirement's isolation, so function-level isolation
+    /// attributes are preserved (and suppress that member's `nonisolated`
+    /// via `suppressesNonisolated`).
     func preserved(diagnosing context: some MacroExpansionContext) -> [String] {
         diagnoseIncompatible(in: context)
         return compactMap { attribute in
             switch attribute.classification {
             case .papyrusDSL, .incompatible:
                 nil
-            case .knownSafe, .potentiallyIsolating:
+            case .knownSafe, .isolating, .potentiallyIsolating:
                 attribute.text
             }
         }
+    }
+
+    /// The attribute spellings to re-emit on a generated *type* from the
+    /// protocol's attributes (MC-C9): only those known to never affect
+    /// isolation (`@available`, ...), warning once for each
+    /// known-incompatible attribute dropped on the way.
+    ///
+    /// Protocol-level isolation deliberately does NOT reach the generated
+    /// type — and does not suppress its members' `nonisolated`. Every
+    /// Papyrus endpoint is `async throws`, and a `nonisolated` async member
+    /// legally witnesses an isolated async requirement, so a `@MainActor
+    /// protocol`'s generated type conforms while staying constructible,
+    /// mockable, and callable from any isolation domain. `@MainActor` is
+    /// dropped silently — that scheme is exactly why nothing is lost. An
+    /// unrecognized protocol-level attribute is dropped with a warning:
+    /// Papyrus cannot tell whether the nonisolated-witness argument applies
+    /// to it, so the user is told instead of losing it silently.
+    func preservedOnType(diagnosing context: some MacroExpansionContext) -> [String] {
+        diagnoseIncompatible(in: context)
+        for attribute in self {
+            if case .potentiallyIsolating = attribute.classification {
+                context.diagnose(PapyrusDiagnostic.warning(
+                    "'@\(attribute.syntax.name)' is not propagated from the protocol to the generated type: Papyrus does not recognize it. If it is a global actor, the generated type still conforms — its nonisolated async members satisfy isolated async requirements.",
+                    id: "unpropagatedProtocolAttribute",
+                    at: attribute.syntax
+                ))
+            }
+        }
+        return knownSafeTexts
     }
 
     /// The spellings of attributes known to never affect isolation
@@ -164,12 +216,15 @@ extension [SwiftAttribute] {
     }
 
     /// Whether the member-level `nonisolated` must be suppressed because a
-    /// preserved attribute may isolate the declaration.
+    /// preserved attribute may isolate the declaration. Only meaningful for
+    /// *function*-level attributes: protocol-level isolation never reaches
+    /// the generated type (see `preservedOnType(diagnosing:)`).
     var suppressesNonisolated: Bool {
         contains { attribute in
-            if case .potentiallyIsolating = attribute.classification {
+            switch attribute.classification {
+            case .isolating, .potentiallyIsolating:
                 true
-            } else {
+            case .papyrusDSL, .incompatible, .knownSafe:
                 false
             }
         }

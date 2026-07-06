@@ -369,6 +369,62 @@ final class APIMacroTests: XCTestCase {
         }
     }
 
+    func testUnknownProtocolAttributeDroppedWithWarning() {
+        // A protocol-level attribute Papyrus does not recognize could be a
+        // custom global actor. It is not propagated to the generated type —
+        // the type's `nonisolated` async members legally witness isolated
+        // async requirements, so it must stay nonisolated — but never
+        // silently: the user is warned about the drop.
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            @Foo
+            protocol UnknownService {
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } diagnostics: {
+            """
+            @API
+            @Foo
+            ┬───
+            ╰─ ⚠️ '@Foo' is not propagated from the protocol to the generated type: Papyrus does not recognize it. If it is a global actor, the generated type still conforms — its nonisolated async members satisfy isolated async requirements.
+            protocol UnknownService {
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            @Foo
+            protocol UnknownService {
+                @GET("users")
+                func list() async throws -> String
+            }
+
+            struct UnknownServiceAPI: UnknownService, Sendable {
+                private let provider: Papyrus.Provider
+
+                nonisolated init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                nonisolated func list() async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
     func testCustomHTTPMethod() {
         assertMacro(["API": APIMacro.self]) {
             """

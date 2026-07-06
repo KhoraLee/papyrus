@@ -21,16 +21,15 @@ extension API {
     /// implies are emitted here, at expansion time, where the
     /// `MacroExpansionContext` lives.
     func liveImplementation(suffix: String, in context: some MacroExpansionContext) throws -> Declaration {
-        // Protocol-level Swift attributes propagate onto the generated type
-        // (MC-C9): a witness type that is less available than its protocol
-        // does not compile.
-        let typeAttributes = swiftAttributes.preserved(diagnosing: context)
-        // Conservative handling of an isolated protocol (`@MainActor
-        // protocol`): the isolation attribute is preserved on the generated
-        // type, and every member-level `nonisolated` below is suppressed —
-        // emitting both on one type would conflict. The un-isolated common
-        // case keeps the member-level `nonisolated` scheme.
-        let isolatedType = swiftAttributes.suppressesNonisolated
+        // Isolation-safe protocol-level Swift attributes propagate onto the
+        // generated type (MC-C9): a witness type that is less available
+        // than its protocol does not compile. Protocol-level *isolation*
+        // (`@MainActor protocol`) is NOT mirrored onto the type and does
+        // not suppress the members' `nonisolated`: a `nonisolated` async
+        // member legally witnesses an isolated async requirement, so the
+        // struct stays constructible and callable from any isolation
+        // domain.
+        let typeAttributes = swiftAttributes.preservedOnType(diagnosing: context)
 
         // `Sendable` + member-level `nonisolated` let the generated struct be
         // constructed, stored (e.g. in an actor), and called from any
@@ -46,14 +45,14 @@ extension API {
                 "self.provider = provider"
             }
             .access(access)
-            .nonisolated(!isolatedType)
+            .nonisolated()
 
             // 1. live endpoint implementations
 
             for endpoint in endpoints {
                 endpoint.liveFunction()
                     .access(access)
-                    .nonisolated(!isolatedType && !endpoint.swiftAttributes.suppressesNonisolated)
+                    .nonisolated(!endpoint.swiftAttributes.suppressesNonisolated)
                     .attributes(endpoint.swiftAttributes.preserved(diagnosing: context))
             }
 
@@ -73,7 +72,7 @@ extension API {
                 }
             }
             .private()
-            .nonisolated(!isolatedType)
+            .nonisolated()
         }
         .access(access)
         .attributes(typeAttributes)
