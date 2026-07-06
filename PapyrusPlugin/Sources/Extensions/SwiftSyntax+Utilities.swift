@@ -78,6 +78,15 @@ extension FunctionParameterSyntax {
     }
 }
 
+extension SyntaxProtocol {
+    /// The most precise node to anchor "wrong kind of declaration"
+    /// diagnostics on: the declaration's name token if it has one, otherwise
+    /// the declaration itself.
+    var declarationNameAnchor: Syntax {
+        asProtocol(NamedDeclSyntax.self).map { Syntax($0.name) } ?? Syntax(self)
+    }
+}
+
 extension AttributeSyntax {
     var name: String {
         attributeName.trimmedDescription
