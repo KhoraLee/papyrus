@@ -14,8 +14,11 @@ struct EndpointParameter {
     let name: String
     let type: String
     let kind: Kind
+    /// The parameter's syntax node, kept for anchoring diagnostics.
+    let syntax: FunctionParameterSyntax
 
     init(_ parameter: FunctionParameterSyntax, httpMethod: String, pathParameters: [String]) {
+        self.syntax = parameter
         self.label = parameter.label
         self.name = parameter.name
         self.type = parameter.typeName

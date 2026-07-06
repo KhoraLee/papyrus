@@ -14,9 +14,9 @@ final class APIMacroTests: XCTestCase {
         } diagnostics: {
             """
             @API
-            ┬───
-            ╰─ 🛑 APIs must be protocols for now
             struct MyService {
+                   ┬────────
+                   ╰─ 🛑 APIs must be protocols for now
             }
             """
         }
@@ -35,12 +35,98 @@ final class APIMacroTests: XCTestCase {
         } diagnostics: {
             """
             @API
-            ┬───
-            ╰─ 🛑 Multiple HTTP methods are not allowed
             protocol Foo {
                 @GET("/bar")
                 @POST("/bar")
+                ┬────────────
+                ╰─ 🛑 Multiple HTTP methods are not allowed
                 func bar() async throws
+            }
+            """
+        }
+    }
+
+    func testAsyncThrowsRequired() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol Foo {
+                @GET("/bar")
+                func bar() throws
+            }
+            """
+        } diagnostics: {
+            """
+            @API
+            protocol Foo {
+                @GET("/bar")
+                func bar() throws
+                           ┬─────
+                           ╰─ 🛑 Function signature must have `async throws`.
+            }
+            """
+        }
+    }
+
+    func testMissingMethodAndPath() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol Foo {
+                func bar() async throws
+            }
+            """
+        } diagnostics: {
+            """
+            @API
+            protocol Foo {
+                func bar() async throws
+                     ┬──
+                     ╰─ 🛑 No method or path!
+            }
+            """
+        }
+    }
+
+    func testBodyAndFieldExclusive() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol Foo {
+                @POST("/bar")
+                func bar(body: Body<String>, field: Field<String>) async throws
+            }
+            """
+        } diagnostics: {
+            """
+            @API
+            protocol Foo {
+                @POST("/bar")
+                func bar(body: Body<String>, field: Field<String>) async throws
+                                             ┬───────────────────
+                                             ╰─ 🛑 Can't have Body and Field!
+            }
+            """
+        }
+    }
+
+    func testMultipleBodiesNotAllowed() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol Foo {
+                @POST("/bar")
+                func bar(first: Body<String>, second: Body<Int>) async throws
+            }
+            """
+        } diagnostics: {
+            """
+            @API
+            protocol Foo {
+                @POST("/bar")
+                func bar(first: Body<String>, second: Body<Int>) async throws
+                                              ┬────────────────
+                                              ╰─ 🛑 Can only have one Body!
             }
             """
         }

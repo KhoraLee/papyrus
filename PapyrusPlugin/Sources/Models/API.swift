@@ -1,3 +1,4 @@
+import SwiftDiagnostics
 import SwiftSyntax
 
 struct API {
@@ -33,14 +34,22 @@ struct API {
 extension API {
     static func parse(_ decl: some DeclSyntaxProtocol) throws -> API {
         guard let proto = decl.as(ProtocolDeclSyntax.self) else {
-            throw PapyrusPluginError("APIs must be protocols for now")
+            throw PapyrusDiagnostic.error(
+                "APIs must be protocols for now",
+                id: "protocolRequired",
+                at: decl.declarationNameAnchor
+            )
         }
         return try parse(proto)
     }
 
     static func parse(_ decl: some SwiftSyntax.DeclGroupSyntax) throws -> API {
         guard let proto = decl.as(ProtocolDeclSyntax.self) else {
-            throw PapyrusPluginError("APIs must be protocols for now")
+            throw PapyrusDiagnostic.error(
+                "APIs must be protocols for now",
+                id: "protocolRequired",
+                at: decl.declarationNameAnchor
+            )
         }
         return try parse(proto)
     }
@@ -56,7 +65,13 @@ extension API {
 
     private static func parse(_ function: FunctionDeclSyntax) throws -> API.Endpoint {
         guard function.effects == ["async", "throws"] else {
-            throw PapyrusPluginError("Function signature must have `async throws`.")
+            let anchor = function.signature.effectSpecifiers.map { Syntax($0) }
+                ?? Syntax(function.signature)
+            throw PapyrusDiagnostic.error(
+                "Function signature must have `async throws`.",
+                id: "asyncThrowsRequired",
+                at: anchor
+            )
         }
 
         let (method, path, pathParameters) = try parseMethodAndPath(function)
@@ -91,7 +106,11 @@ extension API {
             let name = attribute.name
             guard name == "HTTP" || httpMethods.contains(name) else { continue }
             guard method == nil else {
-                throw PapyrusPluginError("Multiple HTTP methods are not allowed")
+                throw PapyrusDiagnostic.error(
+                    "Multiple HTTP methods are not allowed",
+                    id: "multipleHTTPMethods",
+                    at: attribute
+                )
             }
 
             if name == "HTTP" {
@@ -104,7 +123,11 @@ extension API {
         }
 
         guard let method, let path else {
-            throw PapyrusPluginError("No method or path!")
+            throw PapyrusDiagnostic.error(
+                "No method or path!",
+                id: "missingMethodOrPath",
+                at: function.name
+            )
         }
 
         return (method, path, path.papyrusPathParameters)
@@ -130,12 +153,24 @@ extension [EndpointParameter] {
         let bodies = filter { $0.kind == .body }
         let fields = filter { $0.kind == .field }
 
-        guard fields.count == 0 || bodies.count == 0 else {
-            throw PapyrusPluginError("Can't have Body and Field!")
+        if let body = bodies.first, let field = fields.first {
+            // Anchor at whichever of the two conflicting parameters appears
+            // later in the parameter list — it introduced the conflict.
+            let offending = body.syntax.position > field.syntax.position ? body : field
+            throw PapyrusDiagnostic.error(
+                "Can't have Body and Field!",
+                id: "bodyAndFieldExclusive",
+                at: offending.syntax
+            )
         }
 
         guard bodies.count <= 1 else {
-            throw PapyrusPluginError("Can only have one Body!")
+            // Anchor at every duplicate body beyond the first.
+            throw PapyrusDiagnostic.error(
+                "Can only have one Body!",
+                id: "multipleBodies",
+                at: bodies.dropFirst().map(\.syntax)
+            )
         }
 
         return self

@@ -4,6 +4,24 @@ import PapyrusPlugin
 import XCTest
 
 final class MockMacroTests: XCTestCase {
+    func testRequireProtocol() {
+        assertMacro(["Mock": MockMacro.self]) {
+            """
+            @Mock
+            struct MyService {
+            }
+            """
+        } diagnostics: {
+            """
+            @Mock
+            struct MyService {
+                   ┬────────
+                   ╰─ 🛑 APIs must be protocols for now
+            }
+            """
+        }
+    }
+
     func testMockerIsInvokedOutsideTheLock() {
         assertMacro(["Mock": MockMacro.self]) {
             """
