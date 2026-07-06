@@ -31,17 +31,17 @@ final class MockMacroGoldenTests: XCTestCase {
                 func search(limit: Query<Int>, plain: String) async throws -> [User]
             }
 
-            final class MixedServiceMock: MixedService {
+            final class MixedServiceMock: MixedService, Sendable {
                 private let notMockedError: any Error
-                private let mocks: Papyrus.ResourceMutex<[String: Any]> = .init(resource: [:])
+                private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])
 
-                init(notMockedError: any Error = PapyrusError("Not mocked")) {
+                nonisolated init(notMockedError: any Error = PapyrusError("Not mocked")) {
                     self.notMockedError = notMockedError
                 }
 
-                func post(id: Path<Int>, draft: Query<Bool>, token: Header<String>, content: Body<PostBody>) async throws -> String {
+                nonisolated func post(id: Path<Int>, draft: Query<Bool>, token: Header<String>, content: Body<PostBody>) async throws -> String {
                     let mocker = mocks.withLock { resource in
-                        resource["post"] as? (Path<Int>, Query<Bool>, Header<String>, Body<PostBody>) async throws -> String
+                        resource["post"] as? @Sendable (Path<Int>, Query<Bool>, Header<String>, Body<PostBody>) async throws -> String
                     }
                     guard let mocker else {
                         throw notMockedError
@@ -49,15 +49,15 @@ final class MockMacroGoldenTests: XCTestCase {
                     return try await mocker(id, draft, token, content)
                 }
 
-                func mockPost(mock: @escaping (Path<Int>, Query<Bool>, Header<String>, Body<PostBody>) async throws -> String) {
+                nonisolated func mockPost(mock: @escaping @Sendable (Path<Int>, Query<Bool>, Header<String>, Body<PostBody>) async throws -> String) {
                     mocks.withLock { resource in
                         resource["post"] = mock
                     }
                 }
 
-                func search(limit: Query<Int>, plain: String) async throws -> [User] {
+                nonisolated func search(limit: Query<Int>, plain: String) async throws -> [User] {
                     let mocker = mocks.withLock { resource in
-                        resource["search"] as? (Query<Int>, String) async throws -> [User]
+                        resource["search"] as? @Sendable (Query<Int>, String) async throws -> [User]
                     }
                     guard let mocker else {
                         throw notMockedError
@@ -65,7 +65,7 @@ final class MockMacroGoldenTests: XCTestCase {
                     return try await mocker(limit, plain)
                 }
 
-                func mockSearch(mock: @escaping (Query<Int>, String) async throws -> [User]) {
+                nonisolated func mockSearch(mock: @escaping @Sendable (Query<Int>, String) async throws -> [User]) {
                     mocks.withLock { resource in
                         resource["search"] = mock
                     }
@@ -99,17 +99,17 @@ final class MockMacroGoldenTests: XCTestCase {
                 func create(name: String) async throws
             }
 
-            public final class PublicServiceMock: PublicService {
+            public final class PublicServiceMock: PublicService, Sendable {
                 private let notMockedError: any Error
-                private let mocks: Papyrus.ResourceMutex<[String: Any]> = .init(resource: [:])
+                private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])
 
-                public init(notMockedError: any Error = PapyrusError("Not mocked")) {
+                nonisolated public init(notMockedError: any Error = PapyrusError("Not mocked")) {
                     self.notMockedError = notMockedError
                 }
 
-                public func list() async throws -> String {
+                nonisolated public func list() async throws -> String {
                     let mocker = mocks.withLock { resource in
-                        resource["list"] as? () async throws -> String
+                        resource["list"] as? @Sendable () async throws -> String
                     }
                     guard let mocker else {
                         throw notMockedError
@@ -117,15 +117,15 @@ final class MockMacroGoldenTests: XCTestCase {
                     return try await mocker()
                 }
 
-                public func mockList(mock: @escaping () async throws -> String) {
+                nonisolated public func mockList(mock: @escaping @Sendable () async throws -> String) {
                     mocks.withLock { resource in
                         resource["list"] = mock
                     }
                 }
 
-                public func create(name: String) async throws {
+                nonisolated public func create(name: String) async throws {
                     let mocker = mocks.withLock { resource in
-                        resource["create"] as? (String) async throws -> Void
+                        resource["create"] as? @Sendable (String) async throws -> Void
                     }
                     guard let mocker else {
                         throw notMockedError
@@ -133,7 +133,7 @@ final class MockMacroGoldenTests: XCTestCase {
                     return try await mocker(name)
                 }
 
-                public func mockCreate(mock: @escaping (String) async throws -> Void) {
+                nonisolated public func mockCreate(mock: @escaping @Sendable (String) async throws -> Void) {
                     mocks.withLock { resource in
                         resource["create"] = mock
                     }
@@ -159,17 +159,17 @@ final class MockMacroGoldenTests: XCTestCase {
                 func list() async throws -> String
             }
 
-            internal final class InternalServiceMock: InternalService {
+            internal final class InternalServiceMock: InternalService, Sendable {
                 private let notMockedError: any Error
-                private let mocks: Papyrus.ResourceMutex<[String: Any]> = .init(resource: [:])
+                private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])
 
-                internal init(notMockedError: any Error = PapyrusError("Not mocked")) {
+                nonisolated internal init(notMockedError: any Error = PapyrusError("Not mocked")) {
                     self.notMockedError = notMockedError
                 }
 
-                internal func list() async throws -> String {
+                nonisolated internal func list() async throws -> String {
                     let mocker = mocks.withLock { resource in
-                        resource["list"] as? () async throws -> String
+                        resource["list"] as? @Sendable () async throws -> String
                     }
                     guard let mocker else {
                         throw notMockedError
@@ -177,7 +177,7 @@ final class MockMacroGoldenTests: XCTestCase {
                     return try await mocker()
                 }
 
-                internal func mockList(mock: @escaping () async throws -> String) {
+                nonisolated internal func mockList(mock: @escaping @Sendable () async throws -> String) {
                     mocks.withLock { resource in
                         resource["list"] = mock
                     }
@@ -214,17 +214,17 @@ final class MockMacroGoldenTests: XCTestCase {
                 func list() async throws -> Bool
             }
 
-            final class AttributedServiceMock: AttributedService {
+            final class AttributedServiceMock: AttributedService, Sendable {
                 private let notMockedError: any Error
-                private let mocks: Papyrus.ResourceMutex<[String: Any]> = .init(resource: [:])
+                private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])
 
-                init(notMockedError: any Error = PapyrusError("Not mocked")) {
+                nonisolated init(notMockedError: any Error = PapyrusError("Not mocked")) {
                     self.notMockedError = notMockedError
                 }
 
-                func list() async throws -> Bool {
+                nonisolated func list() async throws -> Bool {
                     let mocker = mocks.withLock { resource in
-                        resource["list"] as? () async throws -> Bool
+                        resource["list"] as? @Sendable () async throws -> Bool
                     }
                     guard let mocker else {
                         throw notMockedError
@@ -232,7 +232,7 @@ final class MockMacroGoldenTests: XCTestCase {
                     return try await mocker()
                 }
 
-                func mockList(mock: @escaping () async throws -> Bool) {
+                nonisolated func mockList(mock: @escaping @Sendable () async throws -> Bool) {
                     mocks.withLock { resource in
                         resource["list"] = mock
                     }

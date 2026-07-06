@@ -17,18 +17,30 @@ public struct MockMacro: PeerMacro {
 
 extension API {
     fileprivate func mockImplementation(suffix: String) -> Declaration {
-        Declaration("final class \(name)\(suffix): \(name)") {
+        // `Sendable` + member-level `nonisolated` let the generated mock be
+        // constructed, stored (e.g. in an actor), and called from any
+        // isolation domain — including clients compiled with an `@MainActor`
+        // protocol or SE-0466 default MainActor isolation. Plain `Sendable`
+        // typechecks because both stored properties are Sendable `let`s:
+        // registered mocks are `@Sendable` closures kept in a
+        // `ResourceMutex` whose resource type is `[String: any Sendable]`.
+        //
+        // Unlike APIMacro, no preserved-attribute check is needed here: the
+        // mock drops source attributes entirely, so no isolation attribute
+        // can conflict with `nonisolated`.
+        Declaration("final class \(name)\(suffix): \(name), Sendable") {
             "private let notMockedError: any Error"
-            "private let mocks: Papyrus.ResourceMutex<[String: Any]> = .init(resource: [:])"
+            "private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])"
 
             Declaration("init(notMockedError: any Error = PapyrusError(\"Not mocked\"))") {
                 "self.notMockedError = notMockedError"
             }
             .access(access)
+            .nonisolated()
 
             for endpoint in endpoints {
-                endpoint.mockFunction().access(access)
-                endpoint.mockerFunction().access(access)
+                endpoint.mockFunction().access(access).nonisolated()
+                endpoint.mockerFunction().access(access).nonisolated()
             }
         }
         .access(access)
@@ -63,9 +75,11 @@ extension API.Endpoint {
         }
     }
 
+    /// `@Sendable` so registered mocks may be stored as `any Sendable` and
+    /// invoked from any isolation domain / concurrent task.
     private var mockClosureType: String {
         let parameterTypes = parameters.map(\.type).joined(separator: ", ")
         let returnType = responseType ?? "Void"
-        return "(\(parameterTypes)) async throws -> \(returnType)"
+        return "@Sendable (\(parameterTypes)) async throws -> \(returnType)"
     }
 }
