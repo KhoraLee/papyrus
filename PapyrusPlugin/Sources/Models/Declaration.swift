@@ -6,24 +6,41 @@ struct Declaration: ExpressibleByStringLiteral, Sendable {
     let closureParameters: String?
     /// Declarations inside a closure following `text`.
     let nested: [Declaration]?
+    /// Whether this declaration introduces a type-like member container
+    /// (`struct`, `class`, `enum`, `extension`, ...), whose nested
+    /// declarations should be `organized()` when formatted.
+    ///
+    /// This is stated explicitly by the call site building the declaration —
+    /// never inferred from `text`. Substring inference misclassified a
+    /// generated *function* whose signature merely contained a keyword
+    /// substring (a `classId` parameter, a `getInstructors` name, a
+    /// `factorId` parameter) as a type, which sorted its *body statements* —
+    /// hoisting `let res = try await self.provider.request(&req)` above
+    /// `req.addQuery(...)`, so the request was sent before the query was
+    /// added. String-literal declarations are always statements or stored
+    /// properties in this DSL, so they default to `false`.
+    let isType: Bool
 
     init(stringLiteral value: String) {
         self.init(value)
     }
 
-    init(_ text: String, _ closureParameters: String? = nil, nested: [Declaration]? = nil) {
+    init(_ text: String, _ closureParameters: String? = nil, isType: Bool = false, nested: [Declaration]? = nil) {
         self.text = text
         self.closureParameters = closureParameters
+        self.isType = isType
         self.nested = nested
     }
 
     init(
         _ text: String,
         _ closureParameters: String? = nil,
+        isType: Bool = false,
         @DeclarationsBuilder nested: () throws -> [Declaration]
     ) rethrows {
         self.text = text
         self.closureParameters = closureParameters
+        self.isType = isType
         self.nested = try nested()
     }
 
@@ -186,44 +203,51 @@ extension Declaration {
     }
 
     var accessSortValue: Int {
-        if text.contains("open") {
+        if containsWord("open") {
             0
-        } else if text.contains("public") {
+        } else if containsWord("public") {
             1
-        } else if text.contains("package") {
+        } else if containsWord("package") {
             2
-        } else if text.contains("fileprivate") {
+        } else if containsWord("fileprivate") {
             4
-        } else if text.contains("private") {
+        } else if containsWord("private") {
             5
         } else {
             3 // internal (either explicit or implicit)
         }
     }
 
-    fileprivate var isType: Bool {
-        text.contains("enum") ||
-        text.contains("struct") ||
-        text.contains("protocol") || 
-        text.contains("actor") ||
-        text.contains("class") ||
-        text.contains("typealias")
-    }
+    // `isType` is a stored property set explicitly at the call site; see its
+    // documentation. The member-kind checks below still inspect `text`
+    // because string-literal members (e.g. `"private let provider: ..."`)
+    // carry no explicit kind — but they match whole words only, so an
+    // identifier that merely contains a keyword substring (`classId`,
+    // `deleteNote`, `factorId`) is never misclassified.
 
     fileprivate var isProperty: Bool {
-        text.contains("let") || text.contains("var")
+        containsWord("let") || containsWord("var")
     }
 
     fileprivate var isStaticFunction: Bool {
-        (text.contains("static") || text.contains("class")) && isFunction
+        (containsWord("static") || containsWord("class")) && isFunction
     }
 
     fileprivate var isFunction: Bool {
-        text.contains("func") && text.contains("(") && text.contains(")")
+        containsWord("func") && text.contains("(") && text.contains(")")
     }
 
     fileprivate var isInit: Bool {
-        text.contains("init(")
+        containsWord("init")
+    }
+
+    /// Whether `text` contains `word` bounded by non-identifier characters —
+    /// i.e. as a standalone keyword, not as a substring of a longer
+    /// identifier.
+    private func containsWord(_ word: String) -> Bool {
+        text
+            .split { !($0.isLetter || $0.isNumber || $0 == "_") }
+            .contains { $0 == word }
     }
 }
 

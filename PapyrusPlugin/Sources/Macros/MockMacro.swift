@@ -54,7 +54,7 @@ extension API {
         // typechecks because both stored properties are Sendable `let`s:
         // registered mocks are `@Sendable` closures kept in a
         // `ResourceMutex` whose resource type is `[String: any Sendable]`.
-        return Declaration("final class \(name)\(suffix): \(name), Sendable") {
+        return Declaration("final class \(name)\(suffix): \(name), Sendable", isType: true) {
             "private let notMockedError: any Error"
             "private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])"
 

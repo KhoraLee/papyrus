@@ -35,7 +35,7 @@ extension API {
         // constructed, stored (e.g. in an actor), and called from any
         // isolation domain — including clients compiled with an `@MainActor`
         // protocol or SE-0466 default MainActor isolation.
-        return Declaration("struct \(name)\(suffix): \(name), Sendable") {
+        return Declaration("struct \(name)\(suffix): \(name), Sendable", isType: true) {
 
             // 0. provider reference & init
 

@@ -36,7 +36,7 @@ public struct RoutesMacro: PeerMacro, ExtensionMacro {
 
 extension API {
     func registry() -> Declaration {
-        Declaration("enum \(name)Routes") {
+        Declaration("enum \(name)Routes", isType: true) {
             Declaration("static func register(api: \(name), router: PapyrusRouter)") {
                 for endpoint in endpoints {
                     endpoint.registerStatement()
@@ -62,7 +62,10 @@ extension API {
     }
 
     func routesExtension() -> Declaration {
-        Declaration("extension \(name)") {
+        // Not matched by the old substring inference ("extension" contains no
+        // type keyword), but an extension body is a member container: flagged
+        // explicitly. Currently a single member, so `organized()` is a no-op.
+        Declaration("extension \(name)", isType: true) {
             Declaration("func registerHandlers(_ of: (any \(name)).Type = \(name).self, on router: PapyrusRouter)") {
                 "\(name)Routes.register(api: self, router: router)"
             }
@@ -80,7 +83,7 @@ extension API.Endpoint {
 
             let fields = parameters.filter { $0.kind == .field }
             if !fields.isEmpty {
-                Declaration("struct Body: Decodable") {
+                Declaration("struct Body: Decodable", isType: true) {
                     for field in fields {
                         "let \(field.name): \(field.type)"
                     }
@@ -91,7 +94,7 @@ extension API.Endpoint {
 
             let queries = parameters.filter { $0.kind == .query }
             if !queries.isEmpty {
-                Declaration("struct Query: Decodable") {
+                Declaration("struct Query: Decodable", isType: true) {
                     for query in queries {
                         "let \(query.name): \(query.type)"
                     }
