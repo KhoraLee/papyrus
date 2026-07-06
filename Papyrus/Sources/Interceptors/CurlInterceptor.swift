@@ -52,7 +52,7 @@ public extension PapyrusRequest {
 
         // Add URL on same line
         if let url {
-            components.append("curl '\(url.absoluteString)'")
+            components.append("curl \(url.absoluteString.shellQuoted)")
         } else {
             components.append("curl")
         }
@@ -61,15 +61,23 @@ public extension PapyrusRequest {
         components.append("-X \(method)")
 
         // Add headers
-        let headerOptions = headers.map { "-H '\($0): \($1)'" }
+        let headerOptions = headers.map { "-H \("\($0): \($1)".shellQuoted)" }
         components += sortedHeaders ? headerOptions.sorted() : headerOptions
 
         // Add body
         if let body {
             let bodyString = String(data: body, encoding: .utf8) ?? ""
-            components.append("-d '\(bodyString)'")
+            components.append("-d \(bodyString.shellQuoted)")
         }
 
         return components.joined(separator: lineSeparator)
+    }
+}
+
+extension String {
+    /// The string wrapped in single quotes for safe interpolation into a
+    /// POSIX shell command, with embedded single quotes escaped as `'\''`.
+    fileprivate var shellQuoted: String {
+        "'" + replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 }

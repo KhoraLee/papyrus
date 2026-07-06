@@ -26,11 +26,11 @@ final class CurlEdgeCaseTests: XCTestCase {
         """)
     }
 
-    func testHeaderValueWithSingleQuoteIsNotShellEscaped() throws {
-        // NOTE: current behavior — audit m14. curl() performs no shell
-        // escaping, so a single quote inside a header value terminates the
-        // surrounding quoting and the emitted command is not a valid/safe
-        // shell command.
+    func testHeaderValueWithSingleQuoteIsShellEscaped() throws {
+        // A single quote inside a header value must not terminate the
+        // surrounding quoting; it is escaped with the standard POSIX
+        // `'\''` sequence so the emitted command stays a valid shell
+        // command.
         var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "todos")
         req.addHeader("note", value: "it's")
 
@@ -39,13 +39,12 @@ final class CurlEdgeCaseTests: XCTestCase {
         XCTAssertEqual(request.curl(sortedHeaders: true), """
         curl 'https://example.com/todos' \\
         -X GET \\
-        -H 'Note: it's'
+        -H 'Note: it'\\''s'
         """)
     }
 
-    func testBodyWithSingleQuoteIsNotShellEscaped() throws {
-        // NOTE: current behavior — audit m14. Same for -d: the body is
-        // interpolated verbatim between single quotes.
+    func testBodyWithSingleQuoteIsShellEscaped() throws {
+        // Same for -d: single quotes in the body are `'\''`-escaped.
         var req = RequestBuilder(baseURL: "https://example.com/", method: "POST", path: "todos")
         try req.addField("time", value: "o'clock")
 
@@ -56,7 +55,7 @@ final class CurlEdgeCaseTests: XCTestCase {
         -X POST \\
         -H 'Content-Length: 18' \\
         -H 'Content-Type: application/json' \\
-        -d '{"time":"o'clock"}'
+        -d '{"time":"o'\\''clock"}'
         """)
     }
 }
