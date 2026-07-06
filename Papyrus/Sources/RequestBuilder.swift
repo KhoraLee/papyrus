@@ -235,7 +235,7 @@ public struct RequestBuilder {
             let curlyToken = "{\(component.key)}"[...]
             let indices = newPath.indices.filter { newPath[$0] == colonToken || newPath[$0] == curlyToken }
             guard !indices.isEmpty else {
-                throw PapyrusError("Tried to set path parameter `\(component.key)` but did not find `:\(component.key)` or `{\(component)}` in path `\(path)`.")
+                throw PapyrusError("Tried to set path parameter `\(component.key)` but did not find `:\(component.key)` or `{\(component.key)}` in path `\(path)`.")
             }
 
             let encodedValue = component.value.addingPercentEncoding(withAllowedCharacters: .urlPathSegmentAllowed) ?? component.value

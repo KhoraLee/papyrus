@@ -214,7 +214,12 @@ final class RequestBuilderEdgeCaseTests: XCTestCase {
                 return
             }
 
-            XCTAssertTrue(error.message.contains("nope"))
+            // The message names the parameter and both template spellings —
+            // not the whole (key, value) tuple.
+            XCTAssertEqual(
+                error.message,
+                "Tried to set path parameter `nope` but did not find `:nope` or `{nope}` in path `users`."
+            )
         }
     }
 

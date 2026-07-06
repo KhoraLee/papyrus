@@ -97,6 +97,28 @@ final class URLEncodedFormDecoderTests: XCTestCase {
         }
     }
 
+    func testNestedUnkeyedContainerOnNonArrayNodeSaysExpectedAnArray() throws {
+        // nestedUnkeyedContainer expects an ARRAY node; when it finds
+        // something else the error must say so (not "Expected a dictionary").
+        let decoder = URLEncodedFormDecoder()
+
+        // Keyed container variant: "items" is a leaf, not an array.
+        XCTAssertThrowsError(try decoder.decode(NestedUnkeyedProbe.self, from: "items=1")) { error in
+            guard case DecodingError.dataCorrupted(let context) = error else {
+                return XCTFail("Expected DecodingError.dataCorrupted, got \(error)")
+            }
+            XCTAssertEqual(context.debugDescription, "Expected an array")
+        }
+
+        // Unkeyed container variant: the array element is a leaf, not an array.
+        XCTAssertThrowsError(try decoder.decode(NestedUnkeyedInArrayProbe.self, from: "items%5B%5D=1")) { error in
+            guard case DecodingError.dataCorrupted(let context) = error else {
+                return XCTFail("Expected DecodingError.dataCorrupted, got \(error)")
+            }
+            XCTAssertEqual(context.debugDescription, "Expected an array")
+        }
+    }
+
     func testDecodingScalarFieldFromArrayNodeThrows() throws {
         let decoder = URLEncodedFormDecoder()
         XCTAssertThrowsError(try decoder.decode(IntBox.self, from: "age%5B%5D=1")) { error in
@@ -425,6 +447,29 @@ private struct DoubleBox: Decodable {
 private struct FlagAndName: Decodable {
     let flag: String?
     let name: String
+}
+
+/// Requests a nested unkeyed container from a keyed container; used to probe
+/// the error thrown when the node is not an array.
+private struct NestedUnkeyedProbe: Decodable {
+    enum CodingKeys: String, CodingKey { case items }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        _ = try container.nestedUnkeyedContainer(forKey: .items)
+    }
+}
+
+/// Requests a nested unkeyed container from within an unkeyed container; used
+/// to probe the error thrown when the element is not an array.
+private struct NestedUnkeyedInArrayProbe: Decodable {
+    enum CodingKeys: String, CodingKey { case items }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        var unkeyed = try container.nestedUnkeyedContainer(forKey: .items)
+        _ = try unkeyed.nestedUnkeyedContainer()
+    }
 }
 
 private struct IntItems: Decodable {
