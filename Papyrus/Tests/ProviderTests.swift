@@ -19,6 +19,13 @@ final class ProviderTests: XCTestCase {
         let req = provider.newBuilder(method: "POST", path: "baz")
         XCTAssertEqual(req.requestBodyEncoder.contentType, "application/x-www-form-urlencoded")
     }
+
+    /// Compile-time check: `Provider` conforms to `Sendable` — verified by
+    /// the compiler (not `@unchecked`) now that `RequestModifier` requires
+    /// `Sendable`.
+    func testProviderIsSendable() {
+        requiresSendable(Provider.self)
+    }
 }
 
 private struct URLFormCoderProvider: CoderProvider {

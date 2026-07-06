@@ -1,11 +1,7 @@
 import Foundation
 
 /// Makes URL requests.
-// TODO: Temporarily `@unchecked` because `RequestModifier` does not yet
-// require `Sendable`, so `ResourceMutex<[any RequestModifier]>` is not
-// statically Sendable. Reverted to a compiler-verified `Sendable` conformance
-// in the follow-up commit that makes `RequestModifier: Sendable`.
-public final class Provider: @unchecked Sendable {
+public final class Provider: Sendable {
     public let baseURL: String
     public let http: any HTTPService
     public let provider: any CoderProvider
@@ -42,9 +38,9 @@ public final class Provider: @unchecked Sendable {
         }
     }
 
-    public func modifyRequests(action: @escaping (inout RequestBuilder) throws -> Void) -> Self {
+    public func modifyRequests(action: @Sendable @escaping (inout RequestBuilder) throws -> Void) -> Self {
         struct AnonymousModifier: RequestModifier {
-            let action: (inout RequestBuilder) throws -> Void
+            let action: @Sendable (inout RequestBuilder) throws -> Void
 
             func modify(req: inout RequestBuilder) throws {
                 try action(&req)
@@ -107,6 +103,6 @@ public protocol Interceptor: Sendable {
     func intercept(req: any PapyrusRequest, next: Next) async throws -> any PapyrusResponse
 }
 
-public protocol RequestModifier {
+public protocol RequestModifier: Sendable {
     func modify(req: inout RequestBuilder) throws
 }
