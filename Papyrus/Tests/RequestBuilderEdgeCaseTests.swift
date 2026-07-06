@@ -163,11 +163,46 @@ final class RequestBuilderEdgeCaseTests: XCTestCase {
         XCTAssertEqual(try allowed.fullURL().absoluteString, "https://example.com/bar/a&b=c+d")
     }
 
-    func testMissingPathParameterLeftLiteralInURL() throws {
-        // NOTE: current behavior — a template parameter with no matching
-        // addParameter is not an error; the ":id" placeholder ships literally.
-        let req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "users/:id")
-        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/users/:id")
+    func testMissingPathParameterThrows() throws {
+        // A template parameter with no matching addParameter must not ship
+        // literally; fullURL() throws naming the missing parameter.
+        for path in ["users/:id", "users/{id}", "users/:id?next=a"] {
+            let req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: path)
+            XCTAssertThrowsError(try req.fullURL(), "Expected \(path) to throw") { error in
+                guard let error = error as? PapyrusError else {
+                    return XCTFail("Expected a PapyrusError, got \(error).")
+                }
+
+                XCTAssertTrue(error.message.contains("id"))
+            }
+        }
+
+        // Multiple missing parameters are all named.
+        let req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "users/:userId/posts/{postId}")
+        XCTAssertThrowsError(try req.fullURL()) { error in
+            guard let error = error as? PapyrusError else {
+                return XCTFail("Expected a PapyrusError, got \(error).")
+            }
+
+            XCTAssertTrue(error.message.contains("userId"))
+            XCTAssertTrue(error.message.contains("postId"))
+        }
+    }
+
+    func testStaticPathSegmentsContainingColonOrBracesAreNotParameters() throws {
+        // Only whole segments of the form ":name" or "{name}" are template
+        // tokens (mirroring `papyrusPathParameters` in the macro plugin). A
+        // colon or brace elsewhere in a segment is static content and must
+        // not be treated as a missing parameter.
+        let colonInside = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "times/10:30/details")
+        XCTAssertEqual(try colonInside.fullURL().absoluteString, "https://example.com/times/10:30/details")
+
+        let unclosedBrace = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "files/%7Bdraft")
+        XCTAssertEqual(try unclosedBrace.fullURL().absoluteString, "https://example.com/files/%7Bdraft")
+
+        // A ":" inside the static query is not a path segment at all.
+        let colonInQuery = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "items?t=1:2")
+        XCTAssertEqual(try colonInQuery.fullURL().absoluteString, "https://example.com/items?t=1:2")
     }
 
     func testExtraPathParameterWithoutPlaceholderThrows() throws {

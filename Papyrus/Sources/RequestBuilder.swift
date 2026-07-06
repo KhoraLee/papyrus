@@ -220,6 +220,16 @@ public struct RequestBuilder {
             pathComponents.append(lastComponent.prefix(upTo: startOfQuery))
         }
 
+        let missingParameters = pathComponents.compactMap { component -> String? in
+            guard let name = component.papyrusPathParameterName else { return nil }
+            return parameters[name] == nil ? name : nil
+        }
+
+        guard missingParameters.isEmpty else {
+            let list = missingParameters.map { "`\($0)`" }.joined(separator: ", ")
+            throw PapyrusError("Missing values for path parameters \(list) in path `\(path)`. Provide each with addParameter(_:value:).")
+        }
+
         return try parameters.reduce(into: pathComponents) { newPath, component in
             let colonToken = ":\(component.key)"[...]
             let curlyToken = "{\(component.key)}"[...]
@@ -278,6 +288,22 @@ public struct RequestBuilder {
 
         let dict = try mappedDictionary(of: queries)
         return try prefix + queryEncoder.encode(dict)
+    }
+}
+
+extension Substring {
+    /// The name of the path parameter this whole path segment represents
+    /// (":id" or "{id}"), or nil if the segment is static content. Mirrors
+    /// `papyrusPathParameters` in the macro plugin: a colon or brace
+    /// elsewhere in a segment does not make it a parameter.
+    fileprivate var papyrusPathParameterName: String? {
+        if hasPrefix(":") {
+            return String(dropFirst())
+        } else if hasPrefix("{") && hasSuffix("}") {
+            return String(dropFirst().dropLast())
+        } else {
+            return nil
+        }
     }
 }
 
