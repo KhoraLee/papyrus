@@ -11,11 +11,19 @@ enum EndpointAttribute {
     case headers(value: String)
     case authorization(value: String)
 
+    /// Every attribute name this type parses; used by
+    /// `AttributeClassification` to recognize the Papyrus DSL by name, even
+    /// for malformed uses that fail to parse below.
+    static let names: Set<String> = [
+        "Headers", "JSON", "URLForm", "Multipart", "Coder", "KeyMapping", "Authorization"
+    ]
+
     init?(_ attribute: AttributeSyntax) {
         let arguments = attribute.labeledArguments
         let firstArgument = arguments.first?.value
         let secondArgument = arguments.count > 1 ? arguments[1].value : nil
-        switch attribute.name {
+        // Normalized so `@Papyrus.Headers(...)` parses like `@Headers(...)`.
+        switch attribute.normalizedName {
         case "Headers":
             guard let firstArgument else { return nil }
             self = .headers(value: firstArgument)

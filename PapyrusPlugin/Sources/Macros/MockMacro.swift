@@ -9,7 +9,7 @@ public struct MockMacro: PeerMacro {
     ) throws -> [DeclSyntax] {
         try [
             API.parse(declaration)
-                .mockImplementation(suffix: attribute.name)
+                .mockImplementation(suffix: attribute.normalizedName)
                 .declSyntax()
         ]
     }

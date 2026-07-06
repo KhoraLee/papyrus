@@ -916,6 +916,152 @@ final class APIMacroGoldenTests: XCTestCase {
         }
     }
 
+    // MARK: - `Papyrus.`-qualified spellings (MC-F1, MC-C5)
+
+    func testQualifiedAttributeSpellings() {
+        // `@Papyrus.GET` / `@Papyrus.HTTP` / `@Papyrus.Headers` /
+        // `@Papyrus.KeyMapping` must behave exactly like their bare
+        // spellings: consumed into the request and never preserved on the
+        // generated function (a preserved Papyrus attribute would trigger
+        // `error: recursive expansion of macro`).
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            @Papyrus.KeyMapping(.snakeCase)
+            protocol QualifiedService {
+                @Papyrus.Headers(["X-Custom": "Value"])
+                @Papyrus.GET("users")
+                func list() async throws -> String
+
+                @Papyrus.HTTP("/custom", method: "OPTIONS")
+                func custom() async throws
+            }
+            """
+        } expansion: {
+            """
+            @Papyrus.KeyMapping(.snakeCase)
+            protocol QualifiedService {
+                @Papyrus.Headers(["X-Custom": "Value"])
+                @Papyrus.GET("users")
+                func list() async throws -> String
+
+                @Papyrus.HTTP("/custom", method: "OPTIONS")
+                func custom() async throws
+            }
+
+            struct QualifiedServiceAPI: QualifiedService, Sendable {
+                private let provider: Papyrus.Provider
+
+                nonisolated init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                nonisolated func list() async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    req.addHeaders(["X-Custom": "Value"])
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                nonisolated func custom() async throws {
+                    var req = builder(method: "OPTIONS", path: "/custom")
+                    try await self.provider.request(&req).validate()
+                }
+
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    var req = provider.newBuilder(method: method, path: path)
+                    req.keyMapping = .snakeCase
+                    return req
+                }
+            }
+            """
+        }
+    }
+
+    func testQualifiedParameterTypes() {
+        // `Papyrus.Query<Int>` etc. must classify like their bare spellings
+        // instead of falling through to `.field` (MC-C5). POST is used so
+        // the method-based inference cannot mask a broken wrapper match. The
+        // generated signature keeps the user's qualified spelling.
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol QualifiedParameterService {
+                @POST("users/:id")
+                func update(id: Papyrus.Path<Int>, filter: Papyrus.Query<Bool>, token: Papyrus.Header<String>, name: Papyrus.Field<String>) async throws
+            }
+            """
+        } expansion: {
+            """
+            protocol QualifiedParameterService {
+                @POST("users/:id")
+                func update(id: Papyrus.Path<Int>, filter: Papyrus.Query<Bool>, token: Papyrus.Header<String>, name: Papyrus.Field<String>) async throws
+            }
+
+            struct QualifiedParameterServiceAPI: QualifiedParameterService, Sendable {
+                private let provider: Papyrus.Provider
+
+                nonisolated init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                nonisolated func update(id: Papyrus.Path<Int>, filter: Papyrus.Query<Bool>, token: Papyrus.Header<String>, name: Papyrus.Field<String>) async throws {
+                    var req = builder(method: "POST", path: "users/:id")
+                    req.addParameter("id", value: id)
+                    req.addQuery("filter", value: filter)
+                    req.addHeader("token", value: token, convertToHeaderCase: true)
+                    try req.addField("name", value: name)
+                    try await self.provider.request(&req).validate()
+                }
+
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testQualifiedPapyrusResponseReturnType() {
+        // `Papyrus.PapyrusResponse` must take the raw-response path exactly
+        // like the bare `PapyrusResponse` spelling; the signature keeps the
+        // qualified spelling.
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol QualifiedReturnService {
+                @GET("raw")
+                func raw() async throws -> Papyrus.PapyrusResponse
+            }
+            """
+        } expansion: {
+            """
+            protocol QualifiedReturnService {
+                @GET("raw")
+                func raw() async throws -> Papyrus.PapyrusResponse
+            }
+
+            struct QualifiedReturnServiceAPI: QualifiedReturnService, Sendable {
+                private let provider: Papyrus.Provider
+
+                nonisolated init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                nonisolated func raw() async throws -> Papyrus.PapyrusResponse {
+                    var req = builder(method: "GET", path: "raw")
+                    return try await self.provider.request(&req)
+                }
+
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
     func testPreservedAttributeStack() {
         assertMacro(["API": APIMacro.self]) {
             """

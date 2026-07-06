@@ -92,6 +92,13 @@ extension AttributeSyntax {
         attributeName.trimmedDescription
     }
 
+    /// The attribute's name with a leading `Papyrus.` module qualifier
+    /// stripped, so qualified spellings (`@Papyrus.GET`, `@Papyrus.Headers`,
+    /// `@Papyrus.API`) match wherever bare names are matched.
+    var normalizedName: String {
+        name.strippingPapyrusNamespace
+    }
+
     var labeledArguments: [(label: String?, value: String)] {
         guard case let .argumentList(list) = arguments else {
             return []

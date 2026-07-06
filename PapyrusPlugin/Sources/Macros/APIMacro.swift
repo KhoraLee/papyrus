@@ -9,7 +9,7 @@ public struct APIMacro: PeerMacro {
     ) throws -> [DeclSyntax] {
         try [
             API.parse(declaration)
-                .liveImplementation(suffix: attribute.name)
+                .liveImplementation(suffix: attribute.normalizedName)
                 .declSyntax()
         ]
     }
@@ -38,8 +38,8 @@ extension API {
             for endpoint in endpoints {
                 endpoint.liveFunction()
                     .access(access)
-                    .nonisolated(!endpoint.preservesIsolationAttribute)
-                    .attributes(endpoint.preservedAttributes)
+                    .nonisolated(!endpoint.swiftAttributes.suppressesNonisolated)
+                    .attributes(endpoint.swiftAttributes.preservedTexts)
             }
 
             // 2. builder used by all live endpoint functions
@@ -65,41 +65,6 @@ extension API {
 }
 
 extension API.Endpoint {
-    /// Attribute names that are known to never affect actor isolation.
-    ///
-    /// Preserved attributes outside this list (`@MainActor`, or a custom
-    /// global actor such as `@SomeActor`) are conservatively treated as
-    /// isolation attributes: combining them with `nonisolated` on the same
-    /// member is a compile error, so `nonisolated` is skipped for that
-    /// member. This is knowingly imperfect — an unknown non-isolation
-    /// attribute also suppresses `nonisolated` — pending proper attribute
-    /// classification.
-    private static let knownNonIsolationAttributes: Set<String> = [
-        "available",
-        "backDeployed",
-        "discardableResult",
-        "inline",
-        "inlinable",
-        "objc",
-        "preconcurrency",
-        "usableFromInline",
-        "_disfavoredOverload",
-    ]
-
-    /// Whether any preserved attribute might isolate the generated member,
-    /// in which case emitting `nonisolated` alongside it would not compile.
-    var preservesIsolationAttribute: Bool {
-        preservedAttributes.contains { attribute in
-            // "@available(iOS 15.0, *)" -> "available"
-            let name = attribute
-                .dropFirst() // drop the "@"
-                .prefix { $0 != "(" && !$0.isWhitespace }
-            return !Self.knownNonIsolationAttributes.contains(String(name))
-        }
-    }
-}
-
-extension API.Endpoint {
     func liveFunction() -> Declaration {
         Declaration("func \(name)\(functionSignature)") {
             
@@ -121,15 +86,19 @@ extension API.Endpoint {
 
             // 3. handle the response and return
 
-            switch responseType {
+            // Matched on the `Papyrus.`-normalized spelling so
+            // `Papyrus.PapyrusResponse` takes the raw-response path like
+            // `PapyrusResponse`; the decode statement keeps the user's
+            // original spelling.
+            switch responseType?.strippingPapyrusNamespace {
             case .none, "Void":
                 "try await self.provider.request(&req).validate()"
             case "PapyrusResponse":
                 "return try await self.provider.request(&req)"
-            case .some(let type):
+            case .some:
                 "let res = try await self.provider.request(&req)"
                 "try res.validate()"
-                "return try res.decode(\(type).self, using: req.responseBodyDecoder)"
+                responseType.map { "return try res.decode(\($0).self, using: req.responseBodyDecoder)" }
             }
         }
     }

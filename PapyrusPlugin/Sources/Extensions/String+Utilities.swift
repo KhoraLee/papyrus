@@ -19,6 +19,14 @@ extension String {
         prefix(1).capitalized + dropFirst()
     }
 
+    /// This string with a single leading `Papyrus.` module qualifier
+    /// removed: `Papyrus.Query<Int>` becomes `Query<Int>`. Used to normalize
+    /// qualified spellings for name matching only — generated code always
+    /// keeps the user's original spelling.
+    var strippingPapyrusNamespace: String {
+        hasPrefix("Papyrus.") ? String(dropFirst("Papyrus.".count)) : self
+    }
+
     var papyrusPathParameters: [String] {
         components(separatedBy: "/").compactMap(\.extractParameter)
     }

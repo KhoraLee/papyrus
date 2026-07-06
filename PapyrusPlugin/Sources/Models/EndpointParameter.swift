@@ -22,16 +22,22 @@ struct EndpointParameter {
         self.label = parameter.label
         self.name = parameter.name
         self.type = parameter.typeName
+        // Wrapper matching happens on the `Papyrus.`-normalized spelling so
+        // `Papyrus.Query<Int>` classifies exactly like `Query<Int>` (instead
+        // of silently falling through to `.field`). Only classification is
+        // normalized — the generated signature keeps the user's original
+        // spelling in `type`.
+        let normalizedType = parameter.typeName.strippingPapyrusNamespace
         self.kind =
-            if type.hasPrefix("Path<") {
+            if normalizedType.hasPrefix("Path<") {
                 .path
-            } else if type.hasPrefix("Body<") {
+            } else if normalizedType.hasPrefix("Body<") {
                 .body
-            } else if type.hasPrefix("Header<") {
+            } else if normalizedType.hasPrefix("Header<") {
                 .header
-            } else if type.hasPrefix("Field<") {
+            } else if normalizedType.hasPrefix("Field<") {
                 .field
-            } else if type.hasPrefix("Query<") {
+            } else if normalizedType.hasPrefix("Query<") {
                 .query
             } else if pathParameters.contains(name) {
                 // if name matches a path param, infer this belongs in path

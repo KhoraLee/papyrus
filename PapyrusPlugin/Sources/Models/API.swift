@@ -13,8 +13,10 @@ struct API {
         let name: String
         let parameters: [EndpointParameter]
         let responseType: String?
-        /// Swift attributes to preserve on the generated function (e.g. @discardableResult, @available, @MainActor)
-        let preservedAttributes: [String]
+        /// Non-DSL Swift attributes on the endpoint's function
+        /// (e.g. `@discardableResult`, `@available`, `@MainActor`),
+        /// classified for the generation sites.
+        let swiftAttributes: [SwiftAttribute]
     }
 
     static let httpMethods: Set<String> = [
@@ -75,12 +77,6 @@ extension API {
         }
 
         let (method, path, pathParameters) = try parseMethodAndPath(function)
-        let preservedAttributes = function.functionAttributes
-            .filter { attr in
-                guard EndpointAttribute(attr) == nil else { return false }
-                return !httpMethods.contains(attr.name)
-            }
-            .map { $0.trimmedDescription }
 
         return API.Endpoint(
             attributes: function.functionAttributes.compactMap { EndpointAttribute($0) },
@@ -92,7 +88,7 @@ extension API {
                 EndpointParameter($0, httpMethod: method, pathParameters: pathParameters)
             }.validated(),
             responseType: function.returnType,
-            preservedAttributes: preservedAttributes
+            swiftAttributes: function.functionAttributes.compactMap { SwiftAttribute($0) }
         )
     }
 
@@ -103,7 +99,8 @@ extension API {
         for attribute in function.functionAttributes {
             guard case let .argumentList(list) = attribute.arguments else { continue }
 
-            let name = attribute.name
+            // Normalized so `@Papyrus.GET(...)` matches like `@GET(...)`.
+            let name = attribute.normalizedName
             guard name == "HTTP" || httpMethods.contains(name) else { continue }
             guard method == nil else {
                 throw PapyrusDiagnostic.error(
