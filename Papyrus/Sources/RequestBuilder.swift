@@ -237,14 +237,28 @@ public struct RequestBuilder {
         case .value(let value):
             return try requestBodyEncoder.encode(value)
         case .multipart(let fields):
-            let pairs = fields.map { ($0.mapped(keyMapping), $1) }
-            let dict = Dictionary(uniqueKeysWithValues: pairs)
+            let dict = try mappedDictionary(of: fields)
             return try requestBodyEncoder.encode(dict)
         case .fields(let fields):
-            let pairs = fields.map { ($0.mapped(keyMapping), $1) }
-            let dict = Dictionary(uniqueKeysWithValues: pairs)
+            let dict = try mappedDictionary(of: fields)
             return try requestBodyEncoder.encode(dict)
         }
+    }
+
+    /// Maps the given content keys with `keyMapping`, throwing a
+    /// `PapyrusError` if two keys map to the same string instead
+    /// of crashing on a duplicate key.
+    private func mappedDictionary<Value>(of content: [ContentKey: Value]) throws -> [String: Value] {
+        var dict: [String: Value] = [:]
+        dict.reserveCapacity(content.count)
+        for (key, value) in content {
+            let mappedKey = key.mapped(keyMapping)
+            guard dict.updateValue(value, forKey: mappedKey) == nil else {
+                throw PapyrusError("Multiple keys map to the same value, '\(mappedKey)'. Ensure that no keys collide after applying the endpoint's KeyMapping.")
+            }
+        }
+
+        return dict
     }
     
     private func queryString() throws -> String {
@@ -257,8 +271,7 @@ public struct RequestBuilder {
             prefix = ""
         }
 
-        let pairs = queries.map { ($0.mapped(keyMapping), $1) }
-        let dict = Dictionary(uniqueKeysWithValues: pairs)
+        let dict = try mappedDictionary(of: queries)
         return try prefix + queryEncoder.encode(dict)
     }
 }

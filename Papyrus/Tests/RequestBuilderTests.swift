@@ -263,6 +263,69 @@ final class RequestBuilderTests: XCTestCase {
         XCTAssertEqual(url.absoluteString, "https://api.example.com/search?since=1000.0")
     }
 
+    // MARK: - Key Mapping Collision Tests
+
+    func testFieldsKeyMappingCollisionThrows() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
+        req.keyMapping = .snakeCase
+        req.addField("userId", value: "one")
+        req.addField("user_id", value: "two")
+        XCTAssertThrowsError(try req.bodyAndHeaders()) { error in
+            guard let error = error as? PapyrusError else {
+                XCTFail("Expected a PapyrusError, got \(error).")
+                return
+            }
+
+            XCTAssertTrue(error.message.contains("user_id"))
+        }
+    }
+
+    func testFieldsExplicitKeyCollisionThrows() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
+        req.keyMapping = .snakeCase
+        req.addField("userId", value: "one")
+        req.addField("user_id", value: "two", mapKey: false)
+        XCTAssertThrowsError(try req.bodyAndHeaders()) { error in
+            guard let error = error as? PapyrusError else {
+                XCTFail("Expected a PapyrusError, got \(error).")
+                return
+            }
+
+            XCTAssertTrue(error.message.contains("user_id"))
+        }
+    }
+
+    func testMultipartKeyMappingCollisionThrows() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
+        req.keyMapping = .snakeCase
+        req.requestBodyEncoder = MultipartEncoder(boundary: UUID().uuidString)
+        req.addField("userId", value: Part(data: Data("one".utf8)))
+        req.addField("user_id", value: Part(data: Data("two".utf8)))
+        XCTAssertThrowsError(try req.bodyAndHeaders()) { error in
+            guard let error = error as? PapyrusError else {
+                XCTFail("Expected a PapyrusError, got \(error).")
+                return
+            }
+
+            XCTAssertTrue(error.message.contains("user_id"))
+        }
+    }
+
+    func testQueryKeyMappingCollisionThrows() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
+        req.keyMapping = .snakeCase
+        req.addQuery("userId", value: "one")
+        req.addQuery("user_id", value: "two")
+        XCTAssertThrowsError(try req.fullURL()) { error in
+            guard let error = error as? PapyrusError else {
+                XCTFail("Expected a PapyrusError, got \(error).")
+                return
+            }
+
+            XCTAssertTrue(error.message.contains("user_id"))
+        }
+    }
+
     func testJSONNonConformingFloatEncodingStrategy() throws {
         var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
         let encoder = JSONEncoder()
