@@ -66,6 +66,31 @@ final class RequestBuilderTests: XCTestCase {
         )
     }
 
+    func testMultipartEscapesQuotesAndNewlinesInNameAndFileName() throws {
+        // A `"` or CR/LF in a part name or filename must not break the
+        // Content-Disposition header framing (header injection). Per the
+        // RFC 7578 §4.2 recommendation they are percent-encoded.
+        let encoder = MultipartEncoder(boundary: "b")
+        let parts: [String: Part] = [
+            "field": Part(
+                data: Data("data".utf8),
+                name: "evil\"name\r\nX-Injected: 1",
+                fileName: "evil\"file\r\nX-Injected: 2"
+            ),
+        ]
+
+        let body = try encoder.encode(parts)
+        XCTAssertEqual(body.string, """
+            --b\r
+            Content-Disposition: form-data; name="evil%22name%0D%0AX-Injected: 1"; filename="evil%22file%0D%0AX-Injected: 2"\r
+            \r
+            data\r
+            --b--\r
+
+            """
+        )
+    }
+
     func testJSON() async throws {
         var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
         let encoder = JSONEncoder()

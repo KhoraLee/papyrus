@@ -34,9 +34,9 @@ public struct MultipartEncoder: HTTPBodyEncoder {
     }
 
     private func partHeaderData(_ part: Part, key: String) -> Data {
-        var disposition = "form-data; name=\"\(part.name ?? key)\""
+        var disposition = "form-data; name=\"\(escapedDispositionValue(part.name ?? key))\""
         if let fileName = part.fileName {
-            disposition += "; filename=\"\(fileName)\""
+            disposition += "; filename=\"\(escapedDispositionValue(fileName))\""
         }
 
         var headers = ["Content-Disposition": disposition]
@@ -46,5 +46,15 @@ public struct MultipartEncoder: HTTPBodyEncoder {
 
         let string = headers.map { "\($0): \($1)\(crlf)" }.sorted().joined() + crlf
         return Data(string.utf8)
+    }
+
+    /// Percent-encodes the characters that would break the framing of a
+    /// quoted `Content-Disposition` value, following the RFC 7578 §4.2
+    /// recommendation: `"` becomes %22, CR becomes %0D, LF becomes %0A.
+    private func escapedDispositionValue(_ value: String) -> String {
+        value
+            .replacingOccurrences(of: "\r", with: "%0D")
+            .replacingOccurrences(of: "\n", with: "%0A")
+            .replacingOccurrences(of: "\"", with: "%22")
     }
 }
