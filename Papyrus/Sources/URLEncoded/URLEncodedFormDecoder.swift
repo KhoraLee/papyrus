@@ -260,11 +260,11 @@ private class _URLEncodedFormDecoder: Decoder {
         }
 
         func superDecoder() throws -> any Decoder {
-            fatalError()
+            throw PapyrusError("`superDecoder()` isn't supported by `URLEncodedFormDecoder`.")
         }
 
         func superDecoder(forKey key: Key) throws -> any Decoder {
-            fatalError()
+            throw PapyrusError("`superDecoder(forKey:)` isn't supported by `URLEncodedFormDecoder`.")
         }
     }
 
@@ -398,7 +398,7 @@ private class _URLEncodedFormDecoder: Decoder {
         }
 
         mutating func superDecoder() throws -> any Decoder {
-            fatalError()
+            throw PapyrusError("`superDecoder()` isn't supported by `URLEncodedFormDecoder`.")
         }
     }
 }

@@ -151,19 +151,19 @@ public struct RequestBuilder {
         headers["Authorization"] = header.value
     }
 
-    public mutating func setBody<E: Encodable>(_ value: E) {
+    public mutating func setBody<E: Encodable>(_ value: E) throws {
         if let body = body {
-            preconditionFailure("Tried to set a request @Body to type \(E.self), but it already had one: \(body).")
+            throw PapyrusError("Tried to set a request @Body to type \(E.self), but it already had one: \(body).")
         }
 
         body = .value(ContentValue(value))
     }
 
-    public mutating func addField(_ key: String, value: Part, mapKey: Bool = true) {
+    public mutating func addField(_ key: String, value: Part, mapKey: Bool = true) throws {
         var parts: [ContentKey: Part] = [:]
         if let body = body {
             guard case .multipart(let existingParts) = body else {
-                preconditionFailure("Tried to add a multipart Part, \(key), to a request but it already had non multipart fields added to it. If you use @Multipart, all fields on the request must be of type Part.")
+                throw PapyrusError("Tried to add a multipart Part, \(key), to a request but it already had non multipart fields added to it. If you use @Multipart, all fields on the request must be of type Part.")
             }
 
             parts = existingParts
@@ -174,13 +174,13 @@ public struct RequestBuilder {
         body = .multipart(parts)
     }
 
-    public mutating func addField<E: Encodable>(_ key: String, value: E, mapKey: Bool = true) {
+    public mutating func addField<E: Encodable>(_ key: String, value: E, mapKey: Bool = true) throws {
         var fields: [ContentKey: ContentValue] = [:]
         if let body = body {
             guard case .fields(let existingFields) = body else {
-                preconditionFailure("Tried to add a Field, \(key): \(E.self), to a request, but it already had Body or Multipart parameters, \(body). Body, Field, and Multipart are mutually exclusive.")
+                throw PapyrusError("Tried to add a Field, \(key): \(E.self), to a request, but it already had Body or Multipart parameters, \(body). Body, Field, and Multipart are mutually exclusive.")
             }
-            
+
             fields = existingFields
         }
 

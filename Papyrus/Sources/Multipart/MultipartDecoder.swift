@@ -13,6 +13,6 @@ public struct MultipartDecoder: HTTPBodyDecoder {
     }
 
     public func decode<D>(_ type: D.Type, from: Data) throws -> D where D: Decodable {
-        fatalError("multipart decoding isn't supported, yet")
+        throw PapyrusError("Multipart decoding isn't supported, yet.")
     }
 }

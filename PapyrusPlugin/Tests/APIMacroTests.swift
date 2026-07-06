@@ -349,7 +349,7 @@ final class APIMacroTests: XCTestCase {
 
                 func myQuery(id userId: Field<Int>) async throws -> String {
                     var req = builder(method: "GET", path: "some/path")
-                    req.addField("userId", value: userId)
+                    try req.addField("userId", value: userId)
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(String.self, using: req.responseBodyDecoder)

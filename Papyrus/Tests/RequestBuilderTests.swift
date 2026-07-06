@@ -33,8 +33,8 @@ final class RequestBuilderTests: XCTestCase {
         var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
         let encoder = MultipartEncoder(boundary: UUID().uuidString)
         req.requestBodyEncoder = encoder
-        req.addField("a", value: Part(data: Data("one".utf8), fileName: "one.txt", mimeType: "text/plain"))
-        req.addField("b", value: Part(data: Data("two".utf8)))
+        try req.addField("a", value: Part(data: Data("one".utf8), fileName: "one.txt", mimeType: "text/plain"))
+        try req.addField("b", value: Part(data: Data("two".utf8)))
         let (body, headers) = try req.bodyAndHeaders()
         guard let body else {
             XCTFail()
@@ -71,8 +71,8 @@ final class RequestBuilderTests: XCTestCase {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
         req.requestBodyEncoder = encoder
-        req.addField("a", value: "one")
-        req.addField("b", value: "two")
+        try req.addField("a", value: "one")
+        try req.addField("b", value: "two")
         let (body, headers) = try req.bodyAndHeaders()
         guard let body else {
             XCTFail()
@@ -100,8 +100,8 @@ final class RequestBuilderTests: XCTestCase {
     func testURLForm() async throws {
         var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
         req.requestBodyEncoder = URLEncodedFormEncoder()
-        req.addField("a", value: "one")
-        req.addField("b", value: "two")
+        try req.addField("a", value: "one")
+        try req.addField("b", value: "two")
         let (body, headers) = try req.bodyAndHeaders()
         guard let body else {
             XCTFail()
@@ -174,7 +174,7 @@ final class RequestBuilderTests: XCTestCase {
         req.requestBodyEncoder = encoder
 
         let date = Date(timeIntervalSince1970: 0) // 1970-01-01T00:00:00Z
-        req.addField("date", value: date)
+        try req.addField("date", value: date)
 
         let (body, _) = try req.bodyAndHeaders()
         guard let body else {
@@ -194,7 +194,7 @@ final class RequestBuilderTests: XCTestCase {
         req.requestBodyEncoder = encoder
 
         let date = Date(timeIntervalSince1970: 1000.5)
-        req.addField("date", value: date)
+        try req.addField("date", value: date)
 
         let (body, _) = try req.bodyAndHeaders()
         guard let body else {
@@ -214,7 +214,7 @@ final class RequestBuilderTests: XCTestCase {
         req.requestBodyEncoder = encoder
 
         let date = Date(timeIntervalSince1970: 10.5)
-        req.addField("date", value: date)
+        try req.addField("date", value: date)
 
         let (body, _) = try req.bodyAndHeaders()
         guard let body else {
@@ -239,7 +239,7 @@ final class RequestBuilderTests: XCTestCase {
         req.requestBodyEncoder = encoder
 
         let date = Date(timeIntervalSince1970: 0)
-        req.addField("date", value: date)
+        try req.addField("date", value: date)
 
         let (body, _) = try req.bodyAndHeaders()
         guard let body else {
@@ -259,7 +259,7 @@ final class RequestBuilderTests: XCTestCase {
         req.requestBodyEncoder = encoder
 
         let data = Data("hello".utf8)
-        req.addField("data", value: data)
+        try req.addField("data", value: data)
 
         let (body, _) = try req.bodyAndHeaders()
         guard let body else {
@@ -279,9 +279,9 @@ final class RequestBuilderTests: XCTestCase {
         encoder.outputFormatting = .sortedKeys
         req.requestBodyEncoder = encoder
 
-        req.addField("name", value: "test")
-        req.addField("createdAt", value: Date(timeIntervalSince1970: 1000))
-        req.addField("count", value: 42)
+        try req.addField("name", value: "test")
+        try req.addField("createdAt", value: Date(timeIntervalSince1970: 1000))
+        try req.addField("count", value: 42)
 
         let (body, _) = try req.bodyAndHeaders()
         guard let body else {
@@ -314,8 +314,8 @@ final class RequestBuilderTests: XCTestCase {
     func testFieldsKeyMappingCollisionThrows() throws {
         var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
         req.keyMapping = .snakeCase
-        req.addField("userId", value: "one")
-        req.addField("user_id", value: "two")
+        try req.addField("userId", value: "one")
+        try req.addField("user_id", value: "two")
         XCTAssertThrowsError(try req.bodyAndHeaders()) { error in
             guard let error = error as? PapyrusError else {
                 XCTFail("Expected a PapyrusError, got \(error).")
@@ -329,8 +329,8 @@ final class RequestBuilderTests: XCTestCase {
     func testFieldsExplicitKeyCollisionThrows() throws {
         var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
         req.keyMapping = .snakeCase
-        req.addField("userId", value: "one")
-        req.addField("user_id", value: "two", mapKey: false)
+        try req.addField("userId", value: "one")
+        try req.addField("user_id", value: "two", mapKey: false)
         XCTAssertThrowsError(try req.bodyAndHeaders()) { error in
             guard let error = error as? PapyrusError else {
                 XCTFail("Expected a PapyrusError, got \(error).")
@@ -345,8 +345,8 @@ final class RequestBuilderTests: XCTestCase {
         var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
         req.keyMapping = .snakeCase
         req.requestBodyEncoder = MultipartEncoder(boundary: UUID().uuidString)
-        req.addField("userId", value: Part(data: Data("one".utf8)))
-        req.addField("user_id", value: Part(data: Data("two".utf8)))
+        try req.addField("userId", value: Part(data: Data("one".utf8)))
+        try req.addField("user_id", value: Part(data: Data("two".utf8)))
         XCTAssertThrowsError(try req.bodyAndHeaders()) { error in
             guard let error = error as? PapyrusError else {
                 XCTFail("Expected a PapyrusError, got \(error).")
@@ -382,7 +382,7 @@ final class RequestBuilderTests: XCTestCase {
         )
         req.requestBodyEncoder = encoder
 
-        req.addField("value", value: Double.nan)
+        try req.addField("value", value: Double.nan)
 
         let (body, _) = try req.bodyAndHeaders()
         guard let body else {
@@ -393,6 +393,99 @@ final class RequestBuilderTests: XCTestCase {
         XCTAssertEqual(body.string, """
             {"value":"NaN"}
             """)
+    }
+
+    // MARK: - Throwing Instead of Crashing
+
+    func testSetBodyTwiceThrows() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
+        try req.setBody("first")
+        XCTAssertThrowsError(try req.setBody("second")) { error in
+            XCTAssertTrue(error is PapyrusError)
+        }
+    }
+
+    func testAddPartAfterBodyThrows() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
+        try req.setBody("body")
+        XCTAssertThrowsError(try req.addField("a", value: Part(data: Data("one".utf8)))) { error in
+            XCTAssertTrue(error is PapyrusError)
+        }
+    }
+
+    func testAddPartAfterFieldThrows() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
+        try req.addField("a", value: "one")
+        XCTAssertThrowsError(try req.addField("b", value: Part(data: Data("two".utf8)))) { error in
+            XCTAssertTrue(error is PapyrusError)
+        }
+    }
+
+    func testAddFieldAfterPartThrows() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
+        try req.addField("a", value: Part(data: Data("one".utf8)))
+        XCTAssertThrowsError(try req.addField("b", value: "two")) { error in
+            XCTAssertTrue(error is PapyrusError)
+        }
+    }
+
+    func testAddFieldAfterBodyThrows() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "bar", path: "/baz")
+        try req.setBody("body")
+        XCTAssertThrowsError(try req.addField("a", value: "one")) { error in
+            XCTAssertTrue(error is PapyrusError)
+        }
+    }
+
+    func testMultipartEncoderRejectsNonMultipartBody() {
+        let encoder = MultipartEncoder()
+        XCTAssertThrowsError(try encoder.encode("not multipart")) { error in
+            XCTAssertTrue(error is PapyrusError)
+        }
+    }
+
+    func testMultipartDecoderThrows() {
+        let decoder = MultipartDecoder()
+        XCTAssertThrowsError(try decoder.decode(String.self, from: Data())) { error in
+            XCTAssertTrue(error is PapyrusError)
+        }
+    }
+
+    func testURLFormKeyedSuperDecoderThrows() {
+        let decoder = URLEncodedFormDecoder()
+        XCTAssertThrowsError(try decoder.decode(KeyedSuperDecoderProbe.self, from: "a=1"))
+        XCTAssertThrowsError(try decoder.decode(KeyedSuperDecoderForKeyProbe.self, from: "a=1"))
+    }
+
+    func testURLFormUnkeyedSuperDecoderThrows() {
+        let decoder = URLEncodedFormDecoder()
+        XCTAssertThrowsError(try decoder.decode(UnkeyedSuperDecoderProbe.self, from: "a[]=1"))
+    }
+}
+
+private enum ProbeKey: String, CodingKey {
+    case a
+}
+
+private struct KeyedSuperDecoderProbe: Decodable {
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: ProbeKey.self)
+        _ = try container.superDecoder()
+    }
+}
+
+private struct KeyedSuperDecoderForKeyProbe: Decodable {
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: ProbeKey.self)
+        _ = try container.superDecoder(forKey: .a)
+    }
+}
+
+private struct UnkeyedSuperDecoderProbe: Decodable {
+    init(from decoder: any Decoder) throws {
+        let keyed = try decoder.container(keyedBy: ProbeKey.self)
+        var unkeyed = try keyed.nestedUnkeyedContainer(forKey: .a)
+        _ = try unkeyed.superDecoder()
     }
 }
 

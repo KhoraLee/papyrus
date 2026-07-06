@@ -97,7 +97,7 @@ extension EndpointParameter {
     fileprivate func builderStatement() -> String {
         switch kind {
         case .body:
-            "req.setBody(\(name))"
+            "try req.setBody(\(name))"
         case .query:
             "req.addQuery(\(name.inQuotes), value: \(name))"
         case .header:
@@ -105,7 +105,7 @@ extension EndpointParameter {
         case .path:
             "req.addParameter(\(name.inQuotes), value: \(name))"
         case .field:
-            "req.addField(\(name.inQuotes), value: \(name))"
+            "try req.addField(\(name.inQuotes), value: \(name))"
         }
     }
 }

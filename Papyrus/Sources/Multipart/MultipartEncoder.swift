@@ -16,7 +16,7 @@ public struct MultipartEncoder: HTTPBodyEncoder {
 
     public func encode(_ value: some Encodable) throws -> Data {
         guard let parts = value as? [String: Part] else {
-            preconditionFailure("Can only encode `[String: Part]` with `MultipartEncoder`. Got \(type(of: value)) instead")
+            throw PapyrusError("Can only encode `[String: Part]` with `MultipartEncoder`. Got \(type(of: value)) instead. If you use @Multipart, all fields on the request must be of type Part.")
         }
 
         let initialBoundary = Data("--\(boundary)\(crlf)".utf8)
