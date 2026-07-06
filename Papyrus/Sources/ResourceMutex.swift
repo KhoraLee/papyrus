@@ -39,12 +39,6 @@ public final class ResourceMutex<R>: @unchecked Sendable {
         lock()
         return try method(&resource)
     }
-
-    public func withLock<T>(method: (inout R) async throws -> T) async throws -> T {
-        defer { unlock() }
-        lock()
-        return try await method(&resource)
-    }
 }
 
 private extension ResourceMutex {

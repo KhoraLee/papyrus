@@ -38,14 +38,20 @@ extension API {
 extension API.Endpoint {
     fileprivate func mockFunction() -> Declaration {
         Declaration("func \(name)\(functionSignature)") {
-            Declaration("return try await mocks.withLock", "resource") {
-                Declaration("guard let mocker = resource[\(name.inQuotes)] as? \(mockClosureType) else") {
-                    "throw notMockedError"
-                }
-
-                let arguments = parameters.map(\.name).joined(separator: ", ")
-                "return try await mocker(\(arguments))"
+            // Fetch the mock closure under a synchronous lock, then invoke it
+            // outside the lock. Awaiting while holding the pthread mutex is
+            // undefined behavior: after a suspension point the unlock can
+            // happen on a different thread.
+            Declaration("let mocker = mocks.withLock", "resource") {
+                "resource[\(name.inQuotes)] as? \(mockClosureType)"
             }
+
+            Declaration("guard let mocker else") {
+                "throw notMockedError"
+            }
+
+            let arguments = parameters.map(\.name).joined(separator: ", ")
+            "return try await mocker(\(arguments))"
         }
     }
 
