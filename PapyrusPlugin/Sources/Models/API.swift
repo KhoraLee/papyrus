@@ -80,6 +80,25 @@ extension API {
     }
 
     private static func parse(_ function: FunctionDeclSyntax) throws -> API.Endpoint {
+        // Typed throws (MC-C7): `async throws(MyError)` parses with a plain
+        // `throws` specifier, so it would pass the effects guard below and
+        // silently generate an untyped-`throws` non-witness. Checked first —
+        // and shared by @API, @Mock, and @Routes via this parse — so the
+        // user gets the precise diagnostic instead of the generic shape
+        // error. Guarded on swift-syntax 600+, where `throwsClause` exists;
+        // earlier versions cannot parse typed throws at all, so the check is
+        // unreachable there.
+        #if canImport(SwiftSyntax600)
+        if let throwsClause = function.signature.effectSpecifiers?.throwsClause,
+           throwsClause.leftParen != nil {
+            throw PapyrusDiagnostic.error(
+                "Typed throws is not supported: generated endpoints also throw Papyrus errors (e.g. `PapyrusError`), so the function must use untyped `async throws`.",
+                id: "typedThrowsUnsupported",
+                at: throwsClause
+            )
+        }
+        #endif
+
         guard function.effects == ["async", "throws"] else {
             let anchor = function.signature.effectSpecifiers.map { Syntax($0) }
                 ?? Syntax(function.signature)

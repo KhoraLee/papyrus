@@ -22,6 +22,93 @@ final class MockMacroTests: XCTestCase {
         }
     }
 
+    func testGenericFunctionsNotSupported() {
+        // Registered mocks are stored as closures keyed by function name,
+        // and Swift has no values of generic function type — so a generic
+        // requirement cannot be mocked. Must be an error, not broken code.
+        assertMacro(["Mock": MockMacro.self]) {
+            """
+            @Mock
+            protocol Foo {
+                @GET("/bar")
+                func bar<T: Decodable>() async throws -> T
+
+                @GET("/baz")
+                func baz<T: Decodable & Sendable>() async throws -> T
+            }
+            """
+        } diagnostics: {
+            """
+            @Mock
+            protocol Foo {
+                @GET("/bar")
+                func bar<T: Decodable>() async throws -> T
+                        ┬─────────────
+                        ╰─ 🛑 @Mock does not support generic functions: mocks are stored as closures, and Swift has no closure values of generic function type.
+
+                @GET("/baz")
+                func baz<T: Decodable & Sendable>() async throws -> T
+                        ┬────────────────────────
+                        ╰─ 🛑 @Mock does not support generic functions: mocks are stored as closures, and Swift has no closure values of generic function type.
+            }
+            """
+        }
+    }
+
+    func testGenericFunctionsStillExpandWithAPI() {
+        // The generic-function restriction is @Mock's alone. With both
+        // macros applied, the only diagnostic is @Mock's — @API accepts the
+        // generic function (its expansion is pinned by
+        // APIMacroGoldenTests.testGenericReturn; MacroTesting stops
+        // rendering expansions once an error diagnostic is emitted, so it
+        // cannot be asserted here).
+        assertMacro(["API": APIMacro.self, "Mock": MockMacro.self]) {
+            """
+            @API
+            @Mock
+            protocol Foo {
+                @GET("/bar")
+                func bar<T: Decodable>() async throws -> T
+            }
+            """
+        } diagnostics: {
+            """
+            @API
+            @Mock
+            protocol Foo {
+                @GET("/bar")
+                func bar<T: Decodable>() async throws -> T
+                        ┬─────────────
+                        ╰─ 🛑 @Mock does not support generic functions: mocks are stored as closures, and Swift has no closure values of generic function type.
+            }
+            """
+        }
+    }
+
+    func testTypedThrowsNotSupported() {
+        // MC-C7: the typed-throws diagnostic lives in the shared parse, so
+        // @Mock reports it exactly like @API.
+        assertMacro(["Mock": MockMacro.self]) {
+            """
+            @Mock
+            protocol Foo {
+                @GET("/bar")
+                func bar() async throws(MyError) -> String
+            }
+            """
+        } diagnostics: {
+            """
+            @Mock
+            protocol Foo {
+                @GET("/bar")
+                func bar() async throws(MyError) -> String
+                                 ┬──────────────
+                                 ╰─ 🛑 Typed throws is not supported: generated endpoints also throw Papyrus errors (e.g. `PapyrusError`), so the function must use untyped `async throws`.
+            }
+            """
+        }
+    }
+
     func testIncompatibleAttributesDroppedWithWarning() {
         // Known-incompatible attributes would not compile on the generated
         // mock either; @Mock emits the same warning as @API when dropping

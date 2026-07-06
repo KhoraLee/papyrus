@@ -68,6 +68,31 @@ final class APIMacroTests: XCTestCase {
         }
     }
 
+    func testTypedThrowsNotSupported() {
+        // MC-C7: `async throws(MyError)` parses with a plain `throws`
+        // specifier, so it used to pass the effects guard and silently
+        // generate an untyped-`throws` non-witness.
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol Foo {
+                @GET("/bar")
+                func bar() async throws(MyError) -> String
+            }
+            """
+        } diagnostics: {
+            """
+            @API
+            protocol Foo {
+                @GET("/bar")
+                func bar() async throws(MyError) -> String
+                                 ┬──────────────
+                                 ╰─ 🛑 Typed throws is not supported: generated endpoints also throw Papyrus errors (e.g. `PapyrusError`), so the function must use untyped `async throws`.
+            }
+            """
+        }
+    }
+
     func testMissingMethodAndPath() {
         assertMacro(["API": APIMacro.self]) {
             """

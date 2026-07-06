@@ -16,10 +16,28 @@ public struct MockMacro: PeerMacro {
 }
 
 extension API {
+    /// Mocks store registered implementations as closures keyed by function
+    /// name, and Swift has no closure values of generic function type — so a
+    /// generic requirement cannot be mocked this way. Diagnosed as an error
+    /// here, in @Mock's expansion path only, instead of generating code that
+    /// cannot compile; @API on the same protocol keeps working (generic
+    /// endpoints are supported there, MC-C4).
+    fileprivate func validateMockable() throws {
+        let genericClauses = endpoints.compactMap(\.genericParameterClause)
+        guard genericClauses.isEmpty else {
+            throw PapyrusDiagnostic.error(
+                "@Mock does not support generic functions: mocks are stored as closures, and Swift has no closure values of generic function type.",
+                id: "genericMockUnsupported",
+                at: genericClauses
+            )
+        }
+    }
+
     fileprivate func mockImplementation(
         suffix: String,
         in context: some MacroExpansionContext
-    ) -> Declaration {
+    ) throws -> Declaration {
+        try validateMockable()
         // Protocol-level Swift attributes propagate onto the generated type
         // (MC-C9), exactly like APIMacro's struct.
         let typeAttributes = swiftAttributes.preserved(diagnosing: context)
