@@ -20,12 +20,14 @@ extension API {
         suffix: String,
         in context: some MacroExpansionContext
     ) -> Declaration {
-        // The mock currently drops every preserved attribute (pinned by a
-        // golden test), but known-incompatible ones are dropped by *every*
-        // macro and must never be dropped silently — warn here as well.
-        for endpoint in endpoints {
-            endpoint.swiftAttributes.diagnoseIncompatible(in: context)
-        }
+        // Protocol-level Swift attributes propagate onto the generated type
+        // (MC-C9), exactly like APIMacro's struct.
+        let typeAttributes = swiftAttributes.preserved(diagnosing: context)
+        // Conservative handling of an isolated protocol (`@MainActor
+        // protocol`): the isolation attribute is preserved on the generated
+        // class, and every member-level `nonisolated` below is suppressed —
+        // emitting both on one type would conflict.
+        let isolatedType = swiftAttributes.suppressesNonisolated
 
         // `Sendable` + member-level `nonisolated` let the generated mock be
         // constructed, stored (e.g. in an actor), and called from any
@@ -34,10 +36,6 @@ extension API {
         // typechecks because both stored properties are Sendable `let`s:
         // registered mocks are `@Sendable` closures kept in a
         // `ResourceMutex` whose resource type is `[String: any Sendable]`.
-        //
-        // Unlike APIMacro, no preserved-attribute check is needed here: the
-        // mock drops source attributes entirely, so no isolation attribute
-        // can conflict with `nonisolated`.
         return Declaration("final class \(name)\(suffix): \(name), Sendable") {
             "private let notMockedError: any Error"
             "private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])"
@@ -46,14 +44,30 @@ extension API {
                 "self.notMockedError = notMockedError"
             }
             .access(access)
-            .nonisolated()
+            .nonisolated(!isolatedType)
 
             for endpoint in endpoints {
-                endpoint.mockFunction().access(access).nonisolated()
-                endpoint.mockerFunction().access(access).nonisolated()
+                // The witness function follows APIMacro's preservation rule:
+                // it carries every preserved attribute and loses
+                // `nonisolated` when one of them may isolate it.
+                endpoint.mockFunction()
+                    .access(access)
+                    .nonisolated(!isolatedType && !endpoint.swiftAttributes.suppressesNonisolated)
+                    .attributes(endpoint.swiftAttributes.preserved(diagnosing: context))
+
+                // The registration helper is not a witness: it only carries
+                // the known-safe attributes (its signature references the
+                // same possibly-@available-gated types) and stays
+                // `nonisolated` so mocks can be registered from any
+                // isolation domain.
+                endpoint.mockerFunction()
+                    .access(access)
+                    .nonisolated(!isolatedType)
+                    .attributes(endpoint.swiftAttributes.knownSafeTexts)
             }
         }
         .access(access)
+        .attributes(typeAttributes)
     }
 }
 

@@ -30,6 +30,10 @@ struct API {
     let access: String?
     /// Attributes to be applied to every endpoint of this API.
     let attributes: [EndpointAttribute]
+    /// Non-DSL Swift attributes on the protocol itself (e.g. `@available`,
+    /// `@MainActor`), classified for propagation onto the generated types
+    /// (MC-C9).
+    let swiftAttributes: [SwiftAttribute]
     let endpoints: [Endpoint]
 }
 
@@ -61,6 +65,7 @@ extension API {
             name: proto.protocolName,
             access: proto.access,
             attributes: proto.protocolAttributes.compactMap { EndpointAttribute($0) },
+            swiftAttributes: proto.protocolAttributes.compactMap { SwiftAttribute($0) },
             endpoints: try proto.functions.map( { try parse($0) })
         )
     }

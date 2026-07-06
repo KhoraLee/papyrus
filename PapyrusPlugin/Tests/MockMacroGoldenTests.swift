@@ -189,10 +189,14 @@ final class MockMacroGoldenTests: XCTestCase {
 
     // MARK: - Swift attributes on endpoints
 
-    func testMockDropsPreservedAttributes() {
-        // NOTE: current behavior — unlike APIMacro, MockMacro does not carry
-        // @discardableResult/@available/@MainActor over to the generated
-        // mock functions. Pinned as-is; see audit (attribute preservation).
+    func testMockPreservesEndpointAttributes() {
+        // Parity with APIMacro (audit section 6 hole 4): the witness carries
+        // every preserved attribute and loses `nonisolated` when one of them
+        // may isolate it (@MainActor). The mock-registration helper is not a
+        // witness: it only needs the known-safe attributes (its signature
+        // references the same possibly-@available-gated types) and stays
+        // `nonisolated` so mocks can be registered from any isolation
+        // domain.
         assertMacro(["Mock": MockMacro.self]) {
             """
             @Mock
@@ -222,7 +226,7 @@ final class MockMacroGoldenTests: XCTestCase {
                     self.notMockedError = notMockedError
                 }
 
-                nonisolated func list() async throws -> Bool {
+                @discardableResult @available(iOS 15.0, *) @MainActor func list() async throws -> Bool {
                     let mocker = mocks.withLock { resource in
                         resource["list"] as? @Sendable () async throws -> Bool
                     }
@@ -232,7 +236,107 @@ final class MockMacroGoldenTests: XCTestCase {
                     return try await mocker()
                 }
 
-                nonisolated func mockList(mock: @escaping @Sendable () async throws -> Bool) {
+                @discardableResult @available(iOS 15.0, *) nonisolated func mockList(mock: @escaping @Sendable () async throws -> Bool) {
+                    mocks.withLock { resource in
+                        resource["list"] = mock
+                    }
+                }
+            }
+            """
+        }
+    }
+
+    // MARK: - Protocol-level Swift attributes (MC-C9)
+
+    func testMockProtocolLevelAvailablePropagates() {
+        // A protocol-only `@available` must be re-emitted on the generated
+        // class — a less-available witness type does not compile.
+        assertMacro(["Mock": MockMacro.self]) {
+            """
+            @Mock
+            @available(iOS 15.0, *)
+            protocol AvailableService {
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            @available(iOS 15.0, *)
+            protocol AvailableService {
+                @GET("users")
+                func list() async throws -> String
+            }
+
+            @available(iOS 15.0, *) final class AvailableServiceMock: AvailableService, Sendable {
+                private let notMockedError: any Error
+                private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])
+
+                nonisolated init(notMockedError: any Error = PapyrusError("Not mocked")) {
+                    self.notMockedError = notMockedError
+                }
+
+                nonisolated func list() async throws -> String {
+                    let mocker = mocks.withLock { resource in
+                        resource["list"] as? @Sendable () async throws -> String
+                    }
+                    guard let mocker else {
+                        throw notMockedError
+                    }
+                    return try await mocker()
+                }
+
+                nonisolated func mockList(mock: @escaping @Sendable () async throws -> String) {
+                    mocks.withLock { resource in
+                        resource["list"] = mock
+                    }
+                }
+            }
+            """
+        }
+    }
+
+    func testMockProtocolLevelMainActorSuppressesAllNonisolated() {
+        // Conservative handling of an isolated protocol: `@MainActor` is
+        // preserved on the generated class and every member-level
+        // `nonisolated` is suppressed — emitting both on one type would
+        // conflict.
+        assertMacro(["Mock": MockMacro.self]) {
+            """
+            @Mock
+            @MainActor
+            protocol IsolatedService {
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            @MainActor
+            protocol IsolatedService {
+                @GET("users")
+                func list() async throws -> String
+            }
+
+            @MainActor final class IsolatedServiceMock: IsolatedService, Sendable {
+                private let notMockedError: any Error
+                private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])
+
+                init(notMockedError: any Error = PapyrusError("Not mocked")) {
+                    self.notMockedError = notMockedError
+                }
+
+                func list() async throws -> String {
+                    let mocker = mocks.withLock { resource in
+                        resource["list"] as? @Sendable () async throws -> String
+                    }
+                    guard let mocker else {
+                        throw notMockedError
+                    }
+                    return try await mocker()
+                }
+
+                func mockList(mock: @escaping @Sendable () async throws -> String) {
                     mocks.withLock { resource in
                         resource["list"] = mock
                     }

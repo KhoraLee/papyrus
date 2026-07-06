@@ -916,6 +916,95 @@ final class APIMacroGoldenTests: XCTestCase {
         }
     }
 
+    // MARK: - Protocol-level Swift attributes (MC-C9)
+
+    func testProtocolLevelAvailablePropagates() {
+        // A protocol-only `@available` must be re-emitted on the generated
+        // struct — a less-available witness type does not compile.
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            @available(iOS 15.0, *)
+            protocol AvailableService {
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            @available(iOS 15.0, *)
+            protocol AvailableService {
+                @GET("users")
+                func list() async throws -> String
+            }
+
+            @available(iOS 15.0, *) struct AvailableServiceAPI: AvailableService, Sendable {
+                private let provider: Papyrus.Provider
+
+                nonisolated init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                nonisolated func list() async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testProtocolLevelMainActorSuppressesAllNonisolated() {
+        // Conservative handling of an isolated protocol: `@MainActor` is
+        // preserved on the generated struct and every member-level
+        // `nonisolated` is suppressed — emitting both on one type would
+        // conflict. The un-isolated common case keeps the member-level
+        // `nonisolated` scheme.
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            @MainActor
+            protocol IsolatedService {
+                @GET("users")
+                func list() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            @MainActor
+            protocol IsolatedService {
+                @GET("users")
+                func list() async throws -> String
+            }
+
+            @MainActor struct IsolatedServiceAPI: IsolatedService, Sendable {
+                private let provider: Papyrus.Provider
+
+                init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                func list() async throws -> String {
+                    var req = builder(method: "GET", path: "users")
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
     // MARK: - `Papyrus.`-qualified spellings (MC-F1, MC-C5)
 
     func testQualifiedAttributeSpellings() {

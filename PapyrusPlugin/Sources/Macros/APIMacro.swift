@@ -21,11 +21,22 @@ extension API {
     /// implies are emitted here, at expansion time, where the
     /// `MacroExpansionContext` lives.
     func liveImplementation(suffix: String, in context: some MacroExpansionContext) throws -> Declaration {
+        // Protocol-level Swift attributes propagate onto the generated type
+        // (MC-C9): a witness type that is less available than its protocol
+        // does not compile.
+        let typeAttributes = swiftAttributes.preserved(diagnosing: context)
+        // Conservative handling of an isolated protocol (`@MainActor
+        // protocol`): the isolation attribute is preserved on the generated
+        // type, and every member-level `nonisolated` below is suppressed —
+        // emitting both on one type would conflict. The un-isolated common
+        // case keeps the member-level `nonisolated` scheme.
+        let isolatedType = swiftAttributes.suppressesNonisolated
+
         // `Sendable` + member-level `nonisolated` let the generated struct be
         // constructed, stored (e.g. in an actor), and called from any
         // isolation domain — including clients compiled with an `@MainActor`
         // protocol or SE-0466 default MainActor isolation.
-        Declaration("struct \(name)\(suffix): \(name), Sendable") {
+        return Declaration("struct \(name)\(suffix): \(name), Sendable") {
 
             // 0. provider reference & init
 
@@ -35,14 +46,14 @@ extension API {
                 "self.provider = provider"
             }
             .access(access)
-            .nonisolated()
+            .nonisolated(!isolatedType)
 
             // 1. live endpoint implementations
 
             for endpoint in endpoints {
                 endpoint.liveFunction()
                     .access(access)
-                    .nonisolated(!endpoint.swiftAttributes.suppressesNonisolated)
+                    .nonisolated(!isolatedType && !endpoint.swiftAttributes.suppressesNonisolated)
                     .attributes(endpoint.swiftAttributes.preserved(diagnosing: context))
             }
 
@@ -62,9 +73,10 @@ extension API {
                 }
             }
             .private()
-            .nonisolated()
+            .nonisolated(!isolatedType)
         }
         .access(access)
+        .attributes(typeAttributes)
     }
 }
 

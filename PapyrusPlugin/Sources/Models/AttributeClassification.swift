@@ -145,6 +145,24 @@ extension [SwiftAttribute] {
         }
     }
 
+    /// The spellings of attributes known to never affect isolation
+    /// (`@available`, `@discardableResult`, ...), for generated helpers that
+    /// are not protocol witnesses (the mock-registration functions):
+    /// availability must still match the signature's types, but isolation
+    /// attributes stay off so the helper remains callable from any isolation
+    /// domain. Emits no diagnostics — the witness's
+    /// `preserved(diagnosing:)` call already warned about dropped
+    /// incompatible attributes.
+    var knownSafeTexts: [String] {
+        compactMap { attribute in
+            if case .knownSafe = attribute.classification {
+                attribute.text
+            } else {
+                nil
+            }
+        }
+    }
+
     /// Whether the member-level `nonisolated` must be suppressed because a
     /// preserved attribute may isolate the declaration.
     var suppressesNonisolated: Bool {
