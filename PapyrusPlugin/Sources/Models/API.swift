@@ -11,6 +11,15 @@ struct API {
         let pathParameters: [String]
         /// The name of the function defining this endpoint.
         let name: String
+        /// The function's generic parameter clause (`<T: Decodable>`),
+        /// carried through to the generated witness so generic endpoints
+        /// keep their source spelling (MC-C4). `nil` for non-generic
+        /// functions. The syntax node is kept (rather than its text) so
+        /// diagnostics can anchor at the clause.
+        let genericParameterClause: GenericParameterClauseSyntax?
+        /// The function's trailing generic `where` clause, likewise carried
+        /// verbatim onto the generated witness.
+        let genericWhereClause: GenericWhereClauseSyntax?
         let parameters: [EndpointParameter]
         let responseType: String?
         /// Non-DSL Swift attributes on the endpoint's function
@@ -89,6 +98,8 @@ extension API {
             path: path,
             pathParameters: pathParameters,
             name: function.functionName,
+            genericParameterClause: function.genericParameterClause,
+            genericWhereClause: function.genericWhereClause,
             parameters: try function.parameters.compactMap {
                 EndpointParameter($0, httpMethod: method, pathParameters: pathParameters)
             }.validated(),
@@ -137,6 +148,10 @@ extension API {
 }
 
 extension API.Endpoint {
+    /// Everything of the witness's signature after the bare function name:
+    /// `<T: Decodable>(id: String) async throws -> T where T: Sendable`.
+    /// Generic clauses are re-emitted as trimmed textual passthrough so the
+    /// generated spelling stays faithful to the source (MC-C4).
     var functionSignature: String {
         let parameters = parameters.map {
             let name = [$0.label, $0.name]
@@ -145,8 +160,14 @@ extension API.Endpoint {
             return "\(name): \($0.type)"
         }
 
+        let genericParameters = genericParameterClause?.trimmedDescription ?? ""
+        let whereClause = genericWhereClause.map { " \($0.trimmedDescription)" } ?? ""
         let returnType = responseType.map { " -> \($0)" } ?? ""
-        return parameters.joined(separator: ", ").inParentheses + " async throws" + returnType
+        return genericParameters
+            + parameters.joined(separator: ", ").inParentheses
+            + " async throws"
+            + returnType
+            + whereClause
     }
 }
 

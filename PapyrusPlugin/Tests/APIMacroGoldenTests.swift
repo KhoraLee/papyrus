@@ -1151,6 +1151,122 @@ final class APIMacroGoldenTests: XCTestCase {
         }
     }
 
+    // MARK: - Generic functions (MC-C4)
+
+    func testGenericReturn() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol GenericService {
+                @GET("items")
+                func get<T: Decodable>() async throws -> T
+            }
+            """
+        } expansion: {
+            """
+            protocol GenericService {
+                @GET("items")
+                func get<T: Decodable>() async throws -> T
+            }
+
+            struct GenericServiceAPI: GenericService, Sendable {
+                private let provider: Papyrus.Provider
+
+                nonisolated init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                nonisolated func get<T: Decodable>() async throws -> T {
+                    var req = builder(method: "GET", path: "items")
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(T.self, using: req.responseBodyDecoder)
+                }
+
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testGenericWhereClause() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol GenericService {
+                @GET("items/:id")
+                func get<T>(id: Path<String>) async throws -> T where T: Decodable & Sendable
+            }
+            """
+        } expansion: {
+            """
+            protocol GenericService {
+                @GET("items/:id")
+                func get<T>(id: Path<String>) async throws -> T where T: Decodable & Sendable
+            }
+
+            struct GenericServiceAPI: GenericService, Sendable {
+                private let provider: Papyrus.Provider
+
+                nonisolated init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                nonisolated func get<T>(id: Path<String>) async throws -> T where T: Decodable & Sendable {
+                    var req = builder(method: "GET", path: "items/:id")
+                    req.addParameter("id", value: id)
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(T.self, using: req.responseBodyDecoder)
+                }
+
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
+    func testGenericBodyParameter() {
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol GenericService {
+                @POST("items")
+                func create<T: Codable>(body: Body<T>) async throws
+            }
+            """
+        } expansion: {
+            """
+            protocol GenericService {
+                @POST("items")
+                func create<T: Codable>(body: Body<T>) async throws
+            }
+
+            struct GenericServiceAPI: GenericService, Sendable {
+                private let provider: Papyrus.Provider
+
+                nonisolated init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                nonisolated func create<T: Codable>(body: Body<T>) async throws {
+                    var req = builder(method: "POST", path: "items")
+                    try req.setBody(body)
+                    try await self.provider.request(&req).validate()
+                }
+
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
     func testPreservedAttributeStack() {
         assertMacro(["API": APIMacro.self]) {
             """
