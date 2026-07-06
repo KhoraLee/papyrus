@@ -1,4 +1,5 @@
 import SwiftSyntax
+import SwiftSyntaxMacros
 
 /// How the macros treat a Swift attribute found on an `@API` / `@Mock` /
 /// `@Routes` protocol or on one of its endpoint functions.
@@ -14,6 +15,13 @@ enum AttributeClassification {
     /// never preserved: carrying one of these onto generated code would
     /// trigger `error: recursive expansion of macro`.
     case papyrusDSL
+
+    /// Attributes guaranteed not to compile on the generated declaration
+    /// (`@objc`: the generated type is not an Objective-C class;
+    /// `@inlinable`: the generated body references private members).
+    /// Dropped, with a warning naming the attribute and the reason —
+    /// never silently.
+    case incompatible(reason: String)
 
     /// Attributes known to never affect actor isolation (`@available`,
     /// `@discardableResult`, ...). Preserved verbatim; the member-level
@@ -40,6 +48,8 @@ extension AttributeClassification {
         let name = attribute.normalizedName
         self = if Self.papyrusDSLNames.contains(name) {
             .papyrusDSL
+        } else if let reason = Self.incompatibleReasons[name] {
+            .incompatible(reason: reason)
         } else if Self.knownSafeNames.contains(name) {
             .knownSafe
         } else {
@@ -57,14 +67,22 @@ extension AttributeClassification {
     /// The attached macros that generate implementations from a protocol.
     private static let macroEntryPoints: Set<String> = ["API", "Mock", "Routes"]
 
+    /// Attributes guaranteed not to compile on the generated declarations,
+    /// with the reason included in the dropped-attribute warning.
+    private static let incompatibleReasons: [String: String] = [
+        "objc": "the generated type cannot be exposed to Objective-C",
+        "objcMembers": "the generated type cannot be exposed to Objective-C",
+        "nonobjc": "the generated members are never exposed to Objective-C",
+        "inlinable": "the generated body references private members",
+        "_transparent": "the generated body references private members",
+    ]
+
     /// Attribute names that are known to never affect actor isolation.
     private static let knownSafeNames: Set<String> = [
         "available",
         "backDeployed",
         "discardableResult",
         "inline",
-        "inlinable",
-        "objc",
         "preconcurrency",
         "usableFromInline",
         "_disfavoredOverload",
@@ -97,9 +115,34 @@ struct SwiftAttribute {
 }
 
 extension [SwiftAttribute] {
-    /// The attribute spellings to re-emit on the generated declaration.
-    var preservedTexts: [String] {
-        map(\.text)
+    /// Emits one warning per known-incompatible attribute, anchored at that
+    /// attribute. Every macro that drops these must call this — dropping is
+    /// never silent.
+    func diagnoseIncompatible(in context: some MacroExpansionContext) {
+        for attribute in self {
+            if case .incompatible(let reason) = attribute.classification {
+                context.diagnose(PapyrusDiagnostic.warning(
+                    "'@\(attribute.syntax.name)' is dropped from the generated declaration: \(reason)",
+                    id: "unsupportedAttribute",
+                    at: attribute.syntax
+                ))
+            }
+        }
+    }
+
+    /// The attribute spellings to re-emit on the generated declaration,
+    /// warning once for each known-incompatible attribute dropped on the
+    /// way.
+    func preserved(diagnosing context: some MacroExpansionContext) -> [String] {
+        diagnoseIncompatible(in: context)
+        return compactMap { attribute in
+            switch attribute.classification {
+            case .papyrusDSL, .incompatible:
+                nil
+            case .knownSafe, .potentiallyIsolating:
+                attribute.text
+            }
+        }
     }
 
     /// Whether the member-level `nonisolated` must be suppressed because a

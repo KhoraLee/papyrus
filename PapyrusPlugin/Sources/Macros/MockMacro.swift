@@ -9,14 +9,24 @@ public struct MockMacro: PeerMacro {
     ) throws -> [DeclSyntax] {
         try [
             API.parse(declaration)
-                .mockImplementation(suffix: attribute.normalizedName)
+                .mockImplementation(suffix: attribute.normalizedName, in: context)
                 .declSyntax()
         ]
     }
 }
 
 extension API {
-    fileprivate func mockImplementation(suffix: String) -> Declaration {
+    fileprivate func mockImplementation(
+        suffix: String,
+        in context: some MacroExpansionContext
+    ) -> Declaration {
+        // The mock currently drops every preserved attribute (pinned by a
+        // golden test), but known-incompatible ones are dropped by *every*
+        // macro and must never be dropped silently — warn here as well.
+        for endpoint in endpoints {
+            endpoint.swiftAttributes.diagnoseIncompatible(in: context)
+        }
+
         // `Sendable` + member-level `nonisolated` let the generated mock be
         // constructed, stored (e.g. in an actor), and called from any
         // isolation domain — including clients compiled with an `@MainActor`
@@ -28,7 +38,7 @@ extension API {
         // Unlike APIMacro, no preserved-attribute check is needed here: the
         // mock drops source attributes entirely, so no isolation attribute
         // can conflict with `nonisolated`.
-        Declaration("final class \(name)\(suffix): \(name), Sendable") {
+        return Declaration("final class \(name)\(suffix): \(name), Sendable") {
             "private let notMockedError: any Error"
             "private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])"
 

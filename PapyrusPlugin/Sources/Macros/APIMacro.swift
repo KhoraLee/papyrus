@@ -9,14 +9,18 @@ public struct APIMacro: PeerMacro {
     ) throws -> [DeclSyntax] {
         try [
             API.parse(declaration)
-                .liveImplementation(suffix: attribute.normalizedName)
+                .liveImplementation(suffix: attribute.normalizedName, in: context)
                 .declSyntax()
         ]
     }
 }
 
 extension API {
-    func liveImplementation(suffix: String) throws -> Declaration {
+    /// `API.parse` stays pure (plain `throws`, no context threading);
+    /// attribute classification is carried on the model, and the warnings it
+    /// implies are emitted here, at expansion time, where the
+    /// `MacroExpansionContext` lives.
+    func liveImplementation(suffix: String, in context: some MacroExpansionContext) throws -> Declaration {
         // `Sendable` + member-level `nonisolated` let the generated struct be
         // constructed, stored (e.g. in an actor), and called from any
         // isolation domain — including clients compiled with an `@MainActor`
@@ -39,7 +43,7 @@ extension API {
                 endpoint.liveFunction()
                     .access(access)
                     .nonisolated(!endpoint.swiftAttributes.suppressesNonisolated)
-                    .attributes(endpoint.swiftAttributes.preservedTexts)
+                    .attributes(endpoint.swiftAttributes.preserved(diagnosing: context))
             }
 
             // 2. builder used by all live endpoint functions

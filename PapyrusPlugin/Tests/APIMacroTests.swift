@@ -132,6 +132,66 @@ final class APIMacroTests: XCTestCase {
         }
     }
 
+    func testIncompatibleAttributesDroppedWithWarning() {
+        // Known-incompatible attributes are guaranteed not to compile on the
+        // generated declaration (@objc: the generated type is a struct;
+        // @inlinable: the body references the private `builder`). They are
+        // dropped with a warning instead of silently generating broken code.
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol Foo {
+                @objc
+                @inlinable
+                @GET("/bar")
+                func bar() async throws -> String
+            }
+            """
+        } diagnostics: {
+            """
+            @API
+            protocol Foo {
+                @objc
+                ┬────
+                ╰─ ⚠️ '@objc' is dropped from the generated declaration: the generated type cannot be exposed to Objective-C
+                @inlinable
+                ┬─────────
+                ╰─ ⚠️ '@inlinable' is dropped from the generated declaration: the generated body references private members
+                @GET("/bar")
+                func bar() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol Foo {
+                @objc
+                @inlinable
+                @GET("/bar")
+                func bar() async throws -> String
+            }
+
+            struct FooAPI: Foo, Sendable {
+                private let provider: Papyrus.Provider
+
+                nonisolated init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                nonisolated func bar() async throws -> String {
+                    var req = builder(method: "GET", path: "/bar")
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
     func testCustomHTTPMethod() {
         assertMacro(["API": APIMacro.self]) {
             """

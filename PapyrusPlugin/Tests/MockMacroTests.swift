@@ -22,6 +22,66 @@ final class MockMacroTests: XCTestCase {
         }
     }
 
+    func testIncompatibleAttributesDroppedWithWarning() {
+        // Known-incompatible attributes would not compile on the generated
+        // mock either; @Mock emits the same warning as @API when dropping
+        // them.
+        assertMacro(["Mock": MockMacro.self]) {
+            """
+            @Mock
+            protocol Foo {
+                @objc
+                @GET("/bar")
+                func bar() async throws -> String
+            }
+            """
+        } diagnostics: {
+            """
+            @Mock
+            protocol Foo {
+                @objc
+                ┬────
+                ╰─ ⚠️ '@objc' is dropped from the generated declaration: the generated type cannot be exposed to Objective-C
+                @GET("/bar")
+                func bar() async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol Foo {
+                @objc
+                @GET("/bar")
+                func bar() async throws -> String
+            }
+
+            final class FooMock: Foo, Sendable {
+                private let notMockedError: any Error
+                private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])
+
+                nonisolated init(notMockedError: any Error = PapyrusError("Not mocked")) {
+                    self.notMockedError = notMockedError
+                }
+
+                nonisolated func bar() async throws -> String {
+                    let mocker = mocks.withLock { resource in
+                        resource["bar"] as? @Sendable () async throws -> String
+                    }
+                    guard let mocker else {
+                        throw notMockedError
+                    }
+                    return try await mocker()
+                }
+
+                nonisolated func mockBar(mock: @escaping @Sendable () async throws -> String) {
+                    mocks.withLock { resource in
+                        resource["bar"] = mock
+                    }
+                }
+            }
+            """
+        }
+    }
+
     func testMockerIsInvokedOutsideTheLock() {
         assertMacro(["Mock": MockMacro.self]) {
             """
