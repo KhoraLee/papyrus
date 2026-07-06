@@ -86,10 +86,15 @@ public final class Provider: Sendable {
     }
 
     private func createRequest(_ builder: inout RequestBuilder) throws -> any PapyrusRequest {
-        try modifiers.withLock { resource in
-            for modifier in resource {
-                try modifier.modify(req: &builder)
-            }
+        // Snapshot the modifiers under the lock, then run user code outside
+        // it. `modify` is user code and may call back into this provider
+        // (e.g. `modifyRequests`); running it while holding the non-recursive
+        // lock would deadlock. Same pattern as the interceptor chain: a
+        // modifier registered during another modifier's execution takes
+        // effect starting with the next request.
+        let modifiers = modifiers.withLock { $0 }
+        for modifier in modifiers {
+            try modifier.modify(req: &builder)
         }
 
         let url = try builder.fullURL()
