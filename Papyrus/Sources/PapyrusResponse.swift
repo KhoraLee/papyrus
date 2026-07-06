@@ -39,7 +39,7 @@ extension PapyrusResponse {
     
     public func decode<D: Decodable>(_ type: D.Type = D.self, using decoder: any HTTPBodyDecoder) throws -> D {
         guard let body else {
-            throw makePapyrusError(with: "Unable to decode `\(Self.self)` from a `Response`; body was nil.")
+            throw makePapyrusError(with: "Unable to decode `\(D.self)` from a `Response`; body was nil.")
         }
         
         return try decoder.decode(type, from: body)

@@ -158,18 +158,16 @@ final class ValidationTests: XCTestCase {
         }
     }
 
-    func testDecodeDecodableNilBodyErrorMessageNamesResponseType() {
-        // NOTE: current behavior, possibly buggy — the error message
-        // interpolates `Self.self` (the concrete RESPONSE type) instead of the
-        // Decodable target type, so it reads "Unable to decode
-        // `ScriptedResponse`..." rather than "Unable to decode `Person`...".
+    func testDecodeDecodableNilBodyErrorMessageNamesTargetType() {
+        // The error message names the Decodable TARGET type ("Person"), not
+        // the concrete response type ("ScriptedResponse").
         let response = ScriptedResponse(body: nil, statusCode: 200)
         XCTAssertThrowsError(try response.decode(Person.self, using: JSONDecoder())) { error in
             guard let papyrusError = error as? PapyrusError else {
                 return XCTFail("Expected PapyrusError, got \(error)")
             }
 
-            XCTAssertEqual(papyrusError.message, "Unable to decode `ScriptedResponse` from a `Response`; body was nil.")
+            XCTAssertEqual(papyrusError.message, "Unable to decode `Person` from a `Response`; body was nil.")
         }
     }
 
