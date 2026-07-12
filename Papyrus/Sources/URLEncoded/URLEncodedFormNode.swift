@@ -85,8 +85,21 @@ enum URLEncodedFormNode: CustomStringConvertible, Equatable {
         case (.array(let array), .array):
             if keys.count == 0 {
                 array.values.append(.leaf(value))
+            } else if case .map = keys.first {
+                // `a[][k]…` (audit m23): the encoder writes array-of-map
+                // elements as one run of pairs per element, so a pair fills
+                // the trailing map element until its key path collides —
+                // which starts the next element (Rails-style grouping).
+                if case .some(.map(let last)) = array.values.last,
+                   !last.hasValue(at: keys) {
+                    try URLEncodedFormNode.map(last).addValue(keys: keys, value: value, keyMapping: keyMapping)
+                } else {
+                    let element = Map(keyMapping: keyMapping)
+                    array.values.append(.map(element))
+                    try URLEncodedFormNode.map(element).addValue(keys: keys, value: value, keyMapping: keyMapping)
+                }
             } else {
-                // currently don't support arrays and maps inside arrays
+                // arrays directly inside arrays (`a[][]`) stay unsupported
                 throw Error.notSupported
             }
         default:
@@ -174,6 +187,18 @@ enum URLEncodedFormNode: CustomStringConvertible, Equatable {
 
         static func == (lhs: URLEncodedFormNode.Map, rhs: URLEncodedFormNode.Map) -> Bool {
             lhs.values == rhs.values
+        }
+
+        /// Whether a leaf (or any node) already exists at the given `.map`
+        /// key path — used to detect the element boundary in `a[][k]` input
+        /// (audit m23).
+        func hasValue(at keys: ArraySlice<KeyParser.KeyType>) -> Bool {
+            guard case .map(let key)? = keys.first else { return true }
+            guard let child = self.values[String(key)] else { return false }
+            let rest = keys.dropFirst()
+            if rest.isEmpty { return true }
+            if case .map(let childMap) = child { return childMap.hasValue(at: rest) }
+            return true
         }
     }
 

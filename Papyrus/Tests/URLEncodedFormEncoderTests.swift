@@ -82,9 +82,9 @@ final class URLEncodedFormEncoderTests: XCTestCase {
     }
 
     func testArrayOfStructsEncodesBracketPairNotation() throws {
-        // NOTE: current behavior — audit m8: the encoder happily produces
-        // `items[][name]=` style output, but URLEncodedFormDecoder does NOT
-        // support maps inside arrays, so this shape cannot round-trip.
+        // m23 (fixed 2026-07-12): the `items[][name]=` shape the encoder
+        // produces is now accepted by URLEncodedFormDecoder, so array-of-
+        // struct payloads round-trip.
         let encoder = URLEncodedFormEncoder()
         let encoded: String = try encoder.encode(TagItems(items: [Tag(name: "a"), Tag(name: "b")]))
         XCTAssertEqual(encoded, "items%5B%5D%5Bname%5D=a&items%5B%5D%5Bname%5D=b")

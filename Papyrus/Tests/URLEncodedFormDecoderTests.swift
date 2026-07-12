@@ -211,11 +211,36 @@ final class URLEncodedFormDecoderTests: XCTestCase {
         XCTAssertEqual(try decoder.decode(HasAddress.self, from: "address%5Bcity%5D=NYC").address.city, "NYC")
     }
 
-    func testMapsInsideArraysAreNotSupported() throws {
-        // NOTE: current behavior — audit m8: "items[][name]=a" (which the
-        // encoder itself produces for [struct]) throws notSupported.
+    func testMapsInsideArraysDecode() throws {
+        // m23 (fixed 2026-07-12): "items[][name]=a" — the shape the encoder
+        // itself produces for [struct] — now decodes. A repeated key path in
+        // the trailing element starts the next element.
         let decoder = URLEncodedFormDecoder()
-        XCTAssertThrowsError(try decoder.decode(TagItems.self, from: "items[][name]=a")) { error in
+        XCTAssertEqual(
+            try decoder.decode(TagItems.self, from: "items[][name]=a").items.map(\.name),
+            ["a"]
+        )
+        XCTAssertEqual(
+            try decoder.decode(TagItems.self, from: "items[][name]=a&items[][name]=b").items.map(\.name),
+            ["a", "b"]
+        )
+    }
+
+    func testMultiFieldMapsInsideArraysGroupByKeyCollision() throws {
+        // m23: multi-property elements — pairs fill the trailing element
+        // until a key repeats.
+        struct Pair: Decodable, Equatable { let a: String; let b: String }
+        struct Box: Decodable { let items: [Pair] }
+        let decoder = URLEncodedFormDecoder()
+        let decoded = try decoder.decode(Box.self, from: "items[][a]=1&items[][b]=2&items[][a]=3&items[][b]=4")
+        XCTAssertEqual(decoded.items, [Pair(a: "1", b: "2"), Pair(a: "3", b: "4")])
+    }
+
+    func testArraysInsideArraysAreNotSupported() throws {
+        // Still out of scope (audit m8 remainder): `a[][]` has no encoder
+        // counterpart and stays a clear error.
+        let decoder = URLEncodedFormDecoder()
+        XCTAssertThrowsError(try decoder.decode(IntItems.self, from: "items[][]=1")) { error in
             guard case URLEncodedFormNode.Error.notSupported = error else {
                 return XCTFail("Expected URLEncodedFormNode.Error.notSupported, got \(error)")
             }
