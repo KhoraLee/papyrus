@@ -186,11 +186,16 @@ final class URLEncodedFormEncoderTests: XCTestCase {
     }
 
     func testDateMillisecondsSince1970() throws {
-        // NOTE: current behavior — audit m9: millisecond timestamps also get
-        // the ".0" suffix.
+        // m9 (fixed 2026-07-12): integral millisecond timestamps no longer
+        // carry Double's ".0" suffix; sub-millisecond precision is kept.
         let encoder = URLEncodedFormEncoder(dateEncodingStrategy: .millisecondsSince1970)
         let encoded: String = try encoder.encode(DateBox(d: Date(timeIntervalSince1970: 1)))
-        XCTAssertEqual(encoded, "d=1000.0")
+        XCTAssertEqual(encoded, "d=1000")
+
+        // 0.0625s is an exact binary fraction, so the Date round-trip is
+        // lossless and the sub-millisecond value is preserved verbatim.
+        let fractional: String = try encoder.encode(DateBox(d: Date(timeIntervalSince1970: 0.0625)))
+        XCTAssertEqual(fractional, "d=62.5")
     }
 
     func testDateISO8601() throws {
@@ -236,15 +241,25 @@ final class URLEncodedFormEncoderTests: XCTestCase {
     }
 
     func testDateCustomStrategyEncodingAValue() throws {
-        // A .custom closure that encodes a value works. A .custom closure
-        // that encodes NOTHING crashes the encoder (audit m9) — deliberately
-        // not exercised here.
+        // A .custom closure that encodes a value works.
         let encoder = URLEncodedFormEncoder(dateEncodingStrategy: .custom { _, encoder in
             var container = encoder.singleValueContainer()
             try container.encode("custom-date")
         })
         let encoded: String = try encoder.encode(DateBox(d: Date(timeIntervalSince1970: 0)))
         XCTAssertEqual(encoded, "d=custom-date")
+    }
+
+    func testDateCustomStrategyEncodingNothingThrows() {
+        // m9 (fixed 2026-07-12): a .custom closure that encodes nothing used
+        // to crash the encoder (popContainer on empty storage); it now throws.
+        let encoder = URLEncodedFormEncoder(dateEncodingStrategy: .custom { _, _ in })
+        XCTAssertThrowsError(try encoder.encode(DateBox(d: Date())) as String) { error in
+            guard case EncodingError.invalidValue(_, let context) = error else {
+                return XCTFail("Expected EncodingError.invalidValue, got \(error)")
+            }
+            XCTAssertEqual(context.debugDescription, "The custom dateEncodingStrategy closure didn't encode a value.")
+        }
     }
 
     // MARK: Data
@@ -265,15 +280,14 @@ final class URLEncodedFormEncoderTests: XCTestCase {
     // MARK: Top-level behaviors
 
     func testTopLevelScalarThrowsInvalidValue() throws {
-        // NOTE: current behavior — a top-level scalar throws
-        // EncodingError.invalidValue whose message claims "arrays" even for
-        // scalars.
+        // m9 (fixed 2026-07-12): the top-level error message no longer
+        // claims "arrays" for scalars — it names the actual requirement.
         let encoder = URLEncodedFormEncoder()
         XCTAssertThrowsError(try encoder.encode("hello") as String) { error in
             guard case EncodingError.invalidValue(_, let context) = error else {
                 return XCTFail("Expected EncodingError.invalidValue, got \(error)")
             }
-            XCTAssertEqual(context.debugDescription, "URLEncodedFormEncoder cannot be used to encode arrays")
+            XCTAssertEqual(context.debugDescription, "URLEncodedFormEncoder requires a keyed top-level value (a struct or a dictionary); top-level scalars and arrays cannot be represented in application/x-www-form-urlencoded")
         }
     }
 
@@ -283,7 +297,7 @@ final class URLEncodedFormEncoderTests: XCTestCase {
             guard case EncodingError.invalidValue(_, let context) = error else {
                 return XCTFail("Expected EncodingError.invalidValue, got \(error)")
             }
-            XCTAssertEqual(context.debugDescription, "URLEncodedFormEncoder cannot be used to encode arrays")
+            XCTAssertEqual(context.debugDescription, "URLEncodedFormEncoder requires a keyed top-level value (a struct or a dictionary); top-level scalars and arrays cannot be represented in application/x-www-form-urlencoded")
         }
     }
 }

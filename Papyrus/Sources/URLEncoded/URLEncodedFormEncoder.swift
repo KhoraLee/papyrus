@@ -85,7 +85,7 @@ public struct URLEncodedFormEncoder: Sendable {
         let encoder = _URLEncodedFormEncoder(options: options)
         try value.encode(to: encoder)
         guard let result = encoder.result else {
-            throw EncodingError.invalidValue(value, .init(codingPath: [], debugDescription: "URLEncodedFormEncoder cannot be used to encode arrays"))
+            throw EncodingError.invalidValue(value, .init(codingPath: [], debugDescription: "URLEncodedFormEncoder requires a keyed top-level value (a struct or a dictionary); top-level scalars and arrays cannot be represented in application/x-www-form-urlencoded"))
         }
         return result.description
     }
@@ -325,7 +325,7 @@ extension _URLEncodedFormEncoder {
         case .deferredToDate:
             try date.encode(to: self)
         case .millisecondsSince1970:
-            try self.encode(Double(date.timeIntervalSince1970 * 1000).description)
+            try self.encode(Self.timestampDescription(date.timeIntervalSince1970 * 1000))
         case .secondsSince1970:
             try self.encode(Double(date.timeIntervalSince1970).description)
         case .iso8601:
@@ -337,9 +337,27 @@ extension _URLEncodedFormEncoder {
         case .formatted(let formatter):
             try self.encode(formatter.string(from: date))
         case .custom(let closure):
+            let depth = self.storage.count
             try closure(date, self)
+            guard self.storage.count > depth else {
+                // A closure that encodes nothing used to crash on the
+                // popContainer() below (audit m9); report it instead.
+                throw EncodingError.invalidValue(date, .init(
+                    codingPath: self.codingPath,
+                    debugDescription: "The custom dateEncodingStrategy closure didn't encode a value."
+                ))
+            }
         }
         return self.storage.popContainer()
+    }
+
+    /// Integral timestamps are printed without Double's ".0" suffix
+    /// (audit m9); fractional values keep their precision.
+    private static func timestampDescription(_ value: Double) -> String {
+        if value == value.rounded(), value.magnitude < 9e15 {
+            return String(Int64(value))
+        }
+        return value.description
     }
 
     func box(_ data: Data) throws -> URLEncodedFormNode {
@@ -364,6 +382,8 @@ extension _URLEncodedFormEncoder {
 private struct URLEncodedFormEncoderStorage {
     /// the container stack
     private var containers: [URLEncodedFormNode] = []
+
+    var count: Int { self.containers.count }
     private let keyMapping: KeyMapping
 
     /// initializes self with no containers
