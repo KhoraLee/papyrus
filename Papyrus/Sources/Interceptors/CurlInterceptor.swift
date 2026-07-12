@@ -71,8 +71,16 @@ public extension PapyrusRequest {
         // Add method
         components.append("-X \(method)")
 
-        // Add headers (unsorted output follows HTTPFields insertion order)
-        let headerOptions = headers.map { "-H \("\($0.name.rawName): \($0.value)".shellQuoted)" }
+        // Add headers (unsorted output follows HTTPFields insertion order).
+        // One -H per name, joined like the URLRequest bridge ("; " for
+        // Cookie, ", " otherwise): curl only sends the LAST of duplicate
+        // -H names, so per-field emission would misrepresent the wire.
+        var seenNames = Set<String>()
+        let headerOptions = headers.compactMap { field -> String? in
+            guard seenNames.insert(field.name.canonicalName).inserted,
+                  let joined = headers[field.name] else { return nil }
+            return "-H \("\(field.name.rawName): \(joined)".shellQuoted)"
+        }
         components += sortedHeaders ? headerOptions.sorted() : headerOptions
 
         // Add body

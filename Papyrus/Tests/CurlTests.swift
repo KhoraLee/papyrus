@@ -16,6 +16,29 @@ final class CurlTests: XCTestCase {
         """)
     }
 
+    // Duplicate fields collapse to one -H per name, joined like the wire
+    // ("; " for Cookie): curl only sends the last of duplicate -H names,
+    // so per-field emission would misrepresent the request.
+    func testConvertDuplicateFieldsJoinPerName() throws {
+        var fields = HTTPFields()
+        fields[.cookie] = "a=1; b=2"
+        fields.append(HTTPField(name: HTTPField.Name("X-Multi")!, value: "one"))
+        fields.append(HTTPField(name: HTTPField.Name("X-Multi")!, value: "two"))
+        let request = TestRequest(
+            method: "GET",
+            url: URL(string: "foo/baz"),
+            headers: fields,
+            body: nil
+        )
+
+        XCTAssertEqual(request.curl(sortedHeaders: true), """
+        curl 'foo/baz' \\
+        -X GET \\
+        -H 'Cookie: a=1; b=2' \\
+        -H 'X-Multi: one, two'
+        """)
+    }
+
     func testConvertHeaders() async throws {
         var req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
         try req.addHeader("Hello", value: "There")
