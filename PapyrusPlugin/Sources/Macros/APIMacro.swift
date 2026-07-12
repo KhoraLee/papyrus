@@ -145,25 +145,54 @@ extension API.Endpoint {
             // `Papyrus.PapyrusResponse` takes the raw-response path like
             // `PapyrusResponse`; the decode statement keeps the user's
             // original spelling.
-            switch responseType?.strippingPapyrusNamespace {
-            case .none, "Void":
-                if let errorBodyType {
-                    "try await self.provider.request(&req).validate(errorType: \(errorBodyType).self, using: req.responseBodyDecoder)"
-                } else {
-                    "try await self.provider.request(&req).validate()"
-                }
-            case "PapyrusResponse":
-                "return try await self.provider.request(&req)"
-            case .some:
+            if let decodedType = tupleDecodedReturnType {
+                // F-11 `(D, PapyrusResponse)`: validated like the Decodable
+                // path (use a bare `PapyrusResponse` return for unvalidated
+                // access), returning the decoded value and the raw response
+                // together. Labeled tuple returns are satisfied by Swift's
+                // tuple conversion.
                 "let res = try await self.provider.request(&req)"
                 if let errorBodyType {
                     "try res.validate(errorType: \(errorBodyType).self, using: req.responseBodyDecoder)"
                 } else {
                     "try res.validate()"
                 }
-                responseType.map { "return try res.decode(\($0).self, using: req.responseBodyDecoder)" }
+                "return (try res.decode(\(decodedType).self, using: req.responseBodyDecoder), res)"
+            } else {
+                switch responseType?.strippingPapyrusNamespace {
+                case .none, "Void":
+                    if let errorBodyType {
+                        "try await self.provider.request(&req).validate(errorType: \(errorBodyType).self, using: req.responseBodyDecoder)"
+                    } else {
+                        "try await self.provider.request(&req).validate()"
+                    }
+                case "PapyrusResponse":
+                    "return try await self.provider.request(&req)"
+                case .some:
+                    "let res = try await self.provider.request(&req)"
+                    if let errorBodyType {
+                        "try res.validate(errorType: \(errorBodyType).self, using: req.responseBodyDecoder)"
+                    } else {
+                        "try res.validate()"
+                    }
+                    responseType.map { "return try res.decode(\($0).self, using: req.responseBodyDecoder)" }
+                }
             }
         }
+    }
+
+    /// The decoded-value type of an F-11 tuple return: `"(User,
+    /// PapyrusResponse)"` → `"User"`. Two elements, the second
+    /// `PapyrusResponse` (`Papyrus.`-normalized); the reversed order was
+    /// already rejected at parse time (`tupleResponseOrder`).
+    private var tupleDecodedReturnType: String? {
+        guard let responseType,
+              let elements = responseType.tupleReturnElements, elements.count == 2,
+              elements[1].type.strippingPapyrusNamespace == "PapyrusResponse" else {
+            return nil
+        }
+
+        return elements[0].type
     }
 }
 

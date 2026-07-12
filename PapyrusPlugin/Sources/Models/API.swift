@@ -166,6 +166,21 @@ extension API {
             )
         }
 
+        // F-11 tuple returns are `(D, PapyrusResponse)` — decoded value
+        // first. The reversed spelling is a likely-enough mistake to name
+        // explicitly instead of surfacing "tuple is not Decodable" later in
+        // the client build.
+        if let returnType = function.returnType,
+           let elements = returnType.tupleReturnElements, elements.count == 2,
+           elements[0].type.strippingPapyrusNamespace == "PapyrusResponse" {
+            let anchor = function.signature.returnClause.map { Syntax($0) } ?? Syntax(function.signature)
+            throw PapyrusDiagnostic.error(
+                "Tuple returns put the decoded value first: use `(\(elements[1].type), PapyrusResponse)`.",
+                id: "tupleResponseOrder",
+                at: anchor
+            )
+        }
+
         let (method, path, pathParameters, pathArgument) = try parseMethodAndPath(function)
         let parameters = try function.parameters.compactMap {
             EndpointParameter($0, httpMethod: method, pathParameters: pathParameters)

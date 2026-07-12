@@ -45,6 +45,46 @@ extension String {
     var papyrusPathParameters: [String] {
         split(separator: "/", omittingEmptySubsequences: false).flatMap(\.papyrusPathParameterNames)
     }
+
+    /// Parses this type spelling as a tuple: `"(user: User, [Int])"` →
+    /// `[("user", "User"), (nil, "[Int]")]`. Only depth-0 commas separate
+    /// elements and only a depth-0 colon marks a label (`[String: Int]`'s
+    /// colon is part of the type). Returns nil for non-tuple spellings and
+    /// single-element parentheses (F-11 tuple returns). Function types as
+    /// elements (`->`) are not handled — such tuples are never Decodable and
+    /// fall through to the regular decode path anyway.
+    var tupleReturnElements: [(label: String?, type: String)]? {
+        let trimmed = trimmingCharacters(in: .whitespaces)
+        guard trimmed.hasPrefix("("), trimmed.hasSuffix(")") else { return nil }
+
+        var elements: [(label: String?, type: String)] = []
+        var current = ""
+        var label: String?
+        var depth = 0
+        for character in trimmed.dropFirst().dropLast() {
+            switch character {
+            case "(", "<", "[":
+                depth += 1
+                current.append(character)
+            case ")", ">", "]":
+                depth -= 1
+                current.append(character)
+            case "," where depth == 0:
+                elements.append((label, current.trimmingCharacters(in: .whitespaces)))
+                current = ""
+                label = nil
+            case ":" where depth == 0 && label == nil:
+                label = current.trimmingCharacters(in: .whitespaces)
+                current = ""
+            default:
+                current.append(character)
+            }
+        }
+        elements.append((label, current.trimmingCharacters(in: .whitespaces)))
+
+        guard elements.count >= 2 else { return nil }
+        return elements
+    }
 }
 
 extension Substring {
