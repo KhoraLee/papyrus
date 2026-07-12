@@ -305,11 +305,12 @@ final class InterceptorTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(log.events.last).hasPrefix("curl:curl 'https://example.com/foo'"))
     }
 
-    func testCurlLoggerOnErrorDoesNotLogWhenResponseCarriesError() async throws {
-        // NOTE: current behavior, possibly buggy — HTTPService.request never
-        // throws; transport failures are surfaced via `response.error` (see
-        // URLSession+Papyrus). `.onError` only logs when `next` *throws*, so
-        // error-carrying responses from the transport are never logged.
+    func testCurlLoggerOnErrorLogsWhenResponseCarriesError() async throws {
+        // m17 (fixed 2026-07-12): HTTPService.request never throws; transport
+        // failures are surfaced via `response.error` (see URLSession+Papyrus).
+        // `.onError` now fires for error-carrying responses too — previously
+        // it only caught thrown errors and was dead code with the standard
+        // transport.
         let log = EventLog()
         let service = RecordingHTTPService(scriptedError: TestChainError.boom)
         let provider = Provider(baseURL: "https://example.com", http: service)
@@ -319,7 +320,8 @@ final class InterceptorTests: XCTestCase {
         let response = try await provider.request(&builder)
 
         XCTAssertNotNil(response.error)
-        XCTAssertEqual(log.events, [])
+        XCTAssertEqual(log.events.count, 1)
+        XCTAssertTrue(try XCTUnwrap(log.events.first).hasPrefix("curl:curl 'https://example.com/foo'"))
     }
 
     func testCurlCommandFormat() {
