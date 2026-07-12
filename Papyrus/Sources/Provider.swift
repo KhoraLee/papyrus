@@ -82,7 +82,14 @@ public final class Provider: Sendable {
                 next = { try await interceptor.intercept(req: $0, next: _next) }
             }
         }
-        return try await next(request)
+
+        // F-08: the endpoint metadata rides a TaskLocal across the
+        // interceptor chain and the HTTPService call. Modifiers ran before
+        // this point and read builder.endpoint directly.
+        let chain = next
+        return try await PapyrusContext.$endpoint.withValue(builder.endpoint) {
+            try await chain(request)
+        }
     }
 
     private func createRequest(_ builder: inout RequestBuilder) throws -> any PapyrusRequest {

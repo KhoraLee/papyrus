@@ -96,6 +96,11 @@ public struct RequestBuilder {
     public var headers: [String: String]
     public var queries: [ContentKey: ContentValue]
     public var body: Content?
+    /// The originating endpoint's static metadata (F-08). Filled by the
+    /// generated code; `Provider` binds it to `PapyrusContext.endpoint`
+    /// around the interceptor chain. `RequestModifier`s read it here
+    /// directly. Nil for manually built requests.
+    public var endpoint: EndpointInfo?
     /// Per-request timeout in seconds (F-07 `@Timeout`); nil keeps the
     /// transport's default. Applied by `Provider` after the service builds
     /// the request — request types that don't implement
