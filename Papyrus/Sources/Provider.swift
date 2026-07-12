@@ -97,7 +97,7 @@ public final class Provider: Sendable {
     /// data actually disappears.
     public func stream(_ builder: inout RequestBuilder) async throws -> StreamingResponse {
         let request = try createRequest(&builder)
-        guard let streaming = http as? StreamingHTTPService else {
+        guard let streaming = http as? any StreamingHTTPService else {
             throw PapyrusError("The configured HTTPService (\(type(of: http))) does not support streaming; adopt StreamingHTTPService to enable it.")
         }
 

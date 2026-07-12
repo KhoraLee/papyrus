@@ -20,7 +20,7 @@ public struct StreamingResponse: Sendable {
     /// The body, chunk by chunk, at transport-arrival boundaries (no
     /// batching delay — decision 2). Single-consumption (one-shot), like
     /// Retrofit's ResponseBody: a second iteration ends immediately.
-    public let chunks: AsyncThrowingStream<Data, Error>
+    public let chunks: AsyncThrowingStream<Data, any Error>
 
     /// Cancels the underlying transport task, when there is one (the
     /// URLSession path injects it). Used by `Provider.stream`'s central
@@ -30,14 +30,14 @@ public struct StreamingResponse: Sendable {
     /// access trips a debug assertion — see `body`.
     let chainMarker = ChainMarker()
 
-    public init(statusCode: Int?, headers: [String: String]?, chunks: AsyncThrowingStream<Data, Error>) {
+    public init(statusCode: Int?, headers: [String: String]?, chunks: AsyncThrowingStream<Data, any Error>) {
         self.init(statusCode: statusCode, headers: headers, chunks: chunks, cancel: nil)
     }
 
     init(
         statusCode: Int?,
         headers: [String: String]?,
-        chunks: AsyncThrowingStream<Data, Error>,
+        chunks: AsyncThrowingStream<Data, any Error>,
         cancel: (@Sendable () -> Void)?
     ) {
         self.statusCode = statusCode
@@ -55,7 +55,7 @@ public struct StreamingResponse: Sendable {
     /// Newline-separated lines (SSE, JSONL): built on `chunks`, so use one
     /// or the other. CRLF is normalized (`\r` stripped); a final
     /// unterminated line is emitted when the stream ends.
-    public var lines: AsyncThrowingStream<String, Error> {
+    public var lines: AsyncThrowingStream<String, any Error> {
         let chunks = self.chunks
         return AsyncThrowingStream { continuation in
             let task = Task {
