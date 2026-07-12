@@ -98,19 +98,24 @@ extension API {
 extension API {
     /// The `@ErrorBody` type in effect for `endpoint` — the function-level
     /// attribute overrides the protocol-level one (F-02). Endpoints
-    /// returning `PapyrusResponse` skip validation entirely, so an error
-    /// body cannot apply: a function-level attribute there earns an
-    /// `errorBodyIgnored` warning, a protocol-level one is silently
-    /// inapplicable (it presumably serves the other endpoints).
+    /// returning `PapyrusResponse` or `StreamingResponse` (F-03) skip
+    /// validation entirely, so an error body cannot apply: a
+    /// function-level attribute there earns an `errorBodyIgnored` warning,
+    /// a protocol-level one is silently inapplicable (it presumably serves
+    /// the other endpoints).
     fileprivate func errorBodyType(
         for endpoint: API.Endpoint,
         diagnosing context: some MacroExpansionContext
     ) -> String? {
         let functionLevel = endpoint.attributes.errorBody
-        guard endpoint.responseType?.strippingPapyrusNamespace != "PapyrusResponse" else {
+        let normalizedReturn = endpoint.responseType?.strippingPapyrusNamespace
+        guard normalizedReturn != "PapyrusResponse", normalizedReturn != "StreamingResponse" else {
             if let functionLevel {
+                let message = normalizedReturn == "PapyrusResponse"
+                    ? "'@ErrorBody' has no effect on endpoints returning PapyrusResponse — the raw response is returned without validation. Call validate(errorType:using:) on the response yourself."
+                    : "'@ErrorBody' has no effect on streaming endpoints — the head is returned without validation. Call validate(errorType:using:) on the StreamingResponse yourself."
                 context.diagnose(PapyrusDiagnostic.warning(
-                    "'@ErrorBody' has no effect on endpoints returning PapyrusResponse — the raw response is returned without validation. Call validate(errorType:using:) on the response yourself.",
+                    message,
                     id: "errorBodyIgnored",
                     at: functionLevel.syntax
                 ))
@@ -188,6 +193,12 @@ extension API.Endpoint {
                     }
                 case "PapyrusResponse":
                     "return try await self.provider.request(&req)"
+                case "StreamingResponse":
+                    // F-03: the return type is the trigger (decision 4 — no
+                    // separate @Streaming attribute). No validate, same raw
+                    // convention as PapyrusResponse — the caller judges the
+                    // head.
+                    "return try await self.provider.stream(&req)"
                 case .some:
                     "let res = try await self.provider.request(&req)"
                     if let errorBodyType {
