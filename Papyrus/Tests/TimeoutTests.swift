@@ -84,10 +84,14 @@ private final class RequestRecordingService: HTTPService, @unchecked Sendable {
         return request
     }
 
-    func request(_ req: any PapyrusRequest) async -> any PapyrusResponse {
+    private func record(_ req: any PapyrusRequest) {
         lock.lock()
         _lastRequest = req
         lock.unlock()
+    }
+
+    func request(_ req: any PapyrusRequest) async -> any PapyrusResponse {
+        record(req)
         return OKResponse(request: req)
     }
 
@@ -118,10 +122,14 @@ private final class MinimalRequestService: HTTPService, @unchecked Sendable {
         MinimalRequest(url: url, method: method, headers: headers, body: body)
     }
 
-    func request(_ req: any PapyrusRequest) async -> any PapyrusResponse {
+    private func record(_ req: any PapyrusRequest) {
         lock.lock()
         _lastRequest = req
         lock.unlock()
+    }
+
+    func request(_ req: any PapyrusRequest) async -> any PapyrusResponse {
+        record(req)
         return OKResponse(request: req)
     }
 
