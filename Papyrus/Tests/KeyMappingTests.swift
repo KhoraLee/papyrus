@@ -38,4 +38,63 @@ final class KeyMappingTests: XCTestCase {
             XCTAssertEqual(`default`.decode(two), two)
         }
     }
+    // MARK: m6 — with(keyMapping:) subclass safety & builder-level caching
+
+    func testSubclassedJSONEncoderWithKeyMappingDoesNotTrap() throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "POST", path: "/baz")
+        req.requestBodyEncoder = TracingJSONEncoder()
+        req.keyMapping = .snakeCase
+
+        // No trap; subclass identity is preserved and the mapping is applied
+        // in place (documented fallback for non-recreatable subclasses).
+        XCTAssertTrue(req.requestBodyEncoder is TracingJSONEncoder)
+
+        try req.addField("someGreatString", value: "x")
+        let (body, _) = try req.bodyAndHeaders()
+        let json = String(decoding: try XCTUnwrap(body), as: UTF8.self)
+        XCTAssertTrue(json.contains("some_great_string"), json)
+    }
+
+    func testSubclassedJSONDecoderWithKeyMappingDoesNotTrap() throws {
+        struct Person: Decodable, Equatable { let someGreatString: String }
+
+        let mapped = TracingJSONDecoder().with(keyMapping: .snakeCase)
+        XCTAssertTrue(mapped is TracingJSONDecoder)
+
+        let data = Data(#"{"some_great_string":"x"}"#.utf8)
+        XCTAssertEqual(try mapped.decode(Person.self, from: data), Person(someGreatString: "x"))
+    }
+
+    func testKeyMappedCodersAreCachedNotRebuiltPerAccess() {
+        var req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
+        req.keyMapping = .snakeCase
+
+        // Reference-typed coders must come back as the same instance across
+        // accesses — mapping happens when inputs change, not per access.
+        let decoderA = req.responseBodyDecoder as AnyObject
+        let decoderB = req.responseBodyDecoder as AnyObject
+        XCTAssertTrue(decoderA === decoderB)
+
+        let encoderA = req.requestBodyEncoder as AnyObject
+        let encoderB = req.requestBodyEncoder as AnyObject
+        XCTAssertTrue(encoderA === encoderB)
+    }
+
+    func testChangingKeyMappingRemapsCachedCoders() throws {
+        struct Person: Decodable, Equatable { let someGreatString: String }
+        var req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
+
+        req.keyMapping = .snakeCase
+        let snake = Data(#"{"some_great_string":"x"}"#.utf8)
+        XCTAssertEqual(try req.responseBodyDecoder.decode(Person.self, from: snake),
+                       Person(someGreatString: "x"))
+
+        req.keyMapping = nil
+        let camel = Data(#"{"someGreatString":"x"}"#.utf8)
+        XCTAssertEqual(try req.responseBodyDecoder.decode(Person.self, from: camel),
+                       Person(someGreatString: "x"))
+    }
 }
+
+private final class TracingJSONEncoder: JSONEncoder, @unchecked Sendable {}
+private final class TracingJSONDecoder: JSONDecoder, @unchecked Sendable {}

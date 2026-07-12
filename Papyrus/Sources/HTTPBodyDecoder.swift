@@ -14,7 +14,15 @@ extension HTTPBodyDecoder where Self == JSONDecoder {
 
 extension JSONDecoder: HTTPBodyDecoder {
     public func with(keyMapping: KeyMapping) -> Self {
-        let new = JSONDecoder()
+        guard let new = JSONDecoder() as? Self else {
+            // A JSONDecoder subclass can't be recreated generically (no
+            // required initializer), and force-casting trapped (audit m6).
+            // Apply the mapping to the receiver in place instead — reference
+            // semantics — preserving the subclass's decoding behavior.
+            keyDecodingStrategy = keyMapping.jsonDecodingStrategy
+            return self
+        }
+
         new.userInfo = userInfo
         new.dataDecodingStrategy = dataDecodingStrategy
         new.dateDecodingStrategy = dateDecodingStrategy
@@ -28,7 +36,7 @@ extension JSONDecoder: HTTPBodyDecoder {
         }
 #endif
         new.keyDecodingStrategy = keyMapping.jsonDecodingStrategy
-        return new as! Self
+        return new
     }
 }
 

@@ -88,26 +88,50 @@ public struct RequestBuilder {
     // MARK: Configuration
 
     private let provider: any CoderProvider
-    public var keyMapping: KeyMapping?
+    public var keyMapping: KeyMapping? {
+        didSet { remapCoders() }
+    }
 
     public var queryEncoder: URLEncodedFormEncoder {
-        get { return _queryEncoder.with(keyMapping: keyMapping) }
-        set { _queryEncoder = newValue }
+        get { return _mappedQueryEncoder }
+        set {
+            _queryEncoder = newValue
+            _mappedQueryEncoder = newValue.with(keyMapping: keyMapping)
+        }
     }
 
     public var requestBodyEncoder: any HTTPBodyEncoder {
-        get { return _requestBodyEncoder.with(keyMapping: keyMapping) }
-        set { _requestBodyEncoder = newValue }
+        get { return _mappedRequestBodyEncoder }
+        set {
+            _requestBodyEncoder = newValue
+            _mappedRequestBodyEncoder = newValue.with(keyMapping: keyMapping)
+        }
     }
 
     public var responseBodyDecoder: any HTTPBodyDecoder {
-        get { return _responseBodyDecoder.with(keyMapping: keyMapping) }
-        set { _responseBodyDecoder = newValue }
+        get { return _mappedResponseBodyDecoder }
+        set {
+            _responseBodyDecoder = newValue
+            _mappedResponseBodyDecoder = newValue.with(keyMapping: keyMapping)
+        }
     }
 
+    // The coders as configured by the provider or the user, plus their
+    // key-mapped counterparts. Mapping is applied once when the coder or the
+    // KeyMapping changes rather than on every access (audit m6); the mapped
+    // value equals the raw one while `keyMapping` is nil.
     private var _queryEncoder: URLEncodedFormEncoder
     private var _requestBodyEncoder: any HTTPBodyEncoder
     private var _responseBodyDecoder: any HTTPBodyDecoder
+    private var _mappedQueryEncoder: URLEncodedFormEncoder
+    private var _mappedRequestBodyEncoder: any HTTPBodyEncoder
+    private var _mappedResponseBodyDecoder: any HTTPBodyDecoder
+
+    private mutating func remapCoders() {
+        _mappedQueryEncoder = _queryEncoder.with(keyMapping: keyMapping)
+        _mappedRequestBodyEncoder = _requestBodyEncoder.with(keyMapping: keyMapping)
+        _mappedResponseBodyDecoder = _responseBodyDecoder.with(keyMapping: keyMapping)
+    }
 
     public init(baseURL: String, method: String, path: String, provider: any CoderProvider = DefaultProvider()) {
         self.baseURL = baseURL
@@ -117,9 +141,15 @@ public struct RequestBuilder {
         self.headers = [:]
         self.queries = [:]
         self.provider = provider
-        self._queryEncoder = provider.provideQueryEncoder()
-        self._requestBodyEncoder = provider.provideHttpBodyEncoder()
-        self._responseBodyDecoder = provider.provideHttpBodyDecoder()
+        let queryEncoder = provider.provideQueryEncoder()
+        let bodyEncoder = provider.provideHttpBodyEncoder()
+        let bodyDecoder = provider.provideHttpBodyDecoder()
+        self._queryEncoder = queryEncoder
+        self._requestBodyEncoder = bodyEncoder
+        self._responseBodyDecoder = bodyDecoder
+        self._mappedQueryEncoder = queryEncoder
+        self._mappedRequestBodyEncoder = bodyEncoder
+        self._mappedResponseBodyDecoder = bodyDecoder
         self.body = nil
     }
 

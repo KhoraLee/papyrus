@@ -17,14 +17,22 @@ extension JSONEncoder: HTTPBodyEncoder {
     public var contentType: String { "application/json" }
 
     public func with(keyMapping: KeyMapping) -> Self {
-        let new = JSONEncoder()
+        guard let new = JSONEncoder() as? Self else {
+            // A JSONEncoder subclass can't be recreated generically (no
+            // required initializer), and force-casting trapped (audit m6).
+            // Apply the mapping to the receiver in place instead — reference
+            // semantics — preserving the subclass's encoding behavior.
+            keyEncodingStrategy = keyMapping.jsonEncodingStrategy
+            return self
+        }
+
         new.userInfo = userInfo
         new.dataEncodingStrategy = dataEncodingStrategy
         new.dateEncodingStrategy = dateEncodingStrategy
         new.nonConformingFloatEncodingStrategy = nonConformingFloatEncodingStrategy
         new.outputFormatting = outputFormatting
         new.keyEncodingStrategy = keyMapping.jsonEncodingStrategy
-        return new as! Self
+        return new
     }
 }
 
