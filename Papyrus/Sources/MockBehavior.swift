@@ -51,7 +51,9 @@ public struct MockBehavior: Sendable {
             errorError: errorError,
             random: { Double.random(in: 0..<1) },
             sleeper: { seconds in
-                try await Task.sleep(nanoseconds: UInt64(Swift.max(0, seconds) * 1_000_000_000))
+                // Clamped: UInt64.init(Double) traps on overflow (A7).
+                let nanoseconds = Swift.max(0, seconds) * 1_000_000_000
+                try await Task.sleep(nanoseconds: UInt64(Swift.min(nanoseconds, 9e18)))
             }
         )
     }

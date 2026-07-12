@@ -27,8 +27,10 @@ public struct StreamingResponse: Sendable {
     /// tracking to deterministically cancel abandoned streams.
     let cancelHandle: (@Sendable () -> Void)?
     /// While true (inside `Provider.stream`'s interceptor chain), `body`
-    /// access trips a debug assertion — see `body`.
-    let chainMarker = ChainMarker()
+    /// access trips a debug assertion — see `body`. Shared by
+    /// ``replacing(chunks:)`` rebuilds: marker identity is how the central
+    /// tracker tells "the same stream, wrapped" from a substitution.
+    let chainMarker: ChainMarker
 
     public init(statusCode: Int?, headers: [String: String]?, chunks: AsyncThrowingStream<Data, any Error>) {
         self.init(statusCode: statusCode, headers: headers, chunks: chunks, cancel: nil)
@@ -38,12 +40,38 @@ public struct StreamingResponse: Sendable {
         statusCode: Int?,
         headers: [String: String]?,
         chunks: AsyncThrowingStream<Data, any Error>,
-        cancel: (@Sendable () -> Void)?
+        cancel: (@Sendable () -> Void)?,
+        marker: ChainMarker = ChainMarker()
     ) {
         self.statusCode = statusCode
         self.headers = headers
         self.chunks = chunks
         self.cancelHandle = cancel
+        self.chainMarker = marker
+    }
+
+    /// Rebuilds this response with transformed chunks while preserving the
+    /// transport linkage — the cancel handle and the central tracker's
+    /// identity. This is THE form for interceptors that wrap a stream
+    /// (progress, metrics):
+    ///
+    /// ```swift
+    /// guard let streaming = res as? StreamingResponse else { return res }
+    /// return streaming.replacing(chunks: counted(streaming.chunks))
+    /// ```
+    ///
+    /// A hand-built `StreamingResponse(statusCode:headers:chunks:)` would
+    /// instead look like a substitution to `Provider.stream`, and the
+    /// ORIGINAL transport would be cancelled as abandoned — killing the
+    /// wrapped stream.
+    public func replacing(chunks newChunks: AsyncThrowingStream<Data, any Error>) -> StreamingResponse {
+        StreamingResponse(
+            statusCode: statusCode,
+            headers: headers,
+            chunks: newChunks,
+            cancel: cancelHandle,
+            marker: chainMarker
+        )
     }
 
     /// The `Content-Length` header, if present — for progress math against
@@ -142,9 +170,11 @@ public struct StreamingResponse: Sendable {
 /// status, auth refresh, curl logging — just work; `validate()` comes from
 /// the standard extension and judges the head (m10 rules included).
 /// Interceptors that want the stream downcast: `res as? StreamingResponse`
-/// and may wrap `chunks` and return a rebuilt StreamingResponse (progress/
-/// metrics). Full-body observation and streaming are fundamentally at odds
-/// (OkHttp documents the same) — buffering is the user's explicit choice.
+/// and wrap `chunks` via ``StreamingResponse/replacing(chunks:)`` (progress/
+/// metrics — that form preserves the transport linkage; a hand-built
+/// response would be cancelled as abandoned). Full-body observation and
+/// streaming are fundamentally at odds (OkHttp documents the same) —
+/// buffering is the user's explicit choice.
 extension StreamingResponse: PapyrusResponse {
     public var request: (any PapyrusRequest)? { nil }
     /// Always nil: the head arriving IS transport success. Note for retry

@@ -106,7 +106,11 @@ public final class RetryInterceptor: Interceptor {
         self.init(
             policy: policy,
             sleeper: { seconds in
-                try await Task.sleep(nanoseconds: UInt64(Swift.max(0, seconds) * 1_000_000_000))
+                // Clamped: UInt64.init(Double) traps on overflow, and an
+                // absurd delay (a hostile Retry-After, a typo'd backoff)
+                // must not crash the library (A7). 9e18ns ≈ 285 years.
+                let nanoseconds = Swift.max(0, seconds) * 1_000_000_000
+                try await Task.sleep(nanoseconds: UInt64(Swift.min(nanoseconds, 9e18)))
             },
             random: { Double.random(in: 0..<1) }
         )

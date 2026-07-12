@@ -87,6 +87,46 @@ final class StreamingTests: XCTestCase {
         XCTAssertEqual(cancels.cancelledStreams, [0])
     }
 
+    func testWrappingViaReplacingSurvivesCentralCancellation() async throws {
+        // The documented byte-observation pattern: an interceptor wraps
+        // chunks with replacing(chunks:), which preserves the cancel handle
+        // and tracker identity — the ORIGINAL transport must NOT be
+        // cancelled as abandoned (found by the verification round's
+        // adversarial review: a hand-built rebuild used to kill the
+        // underlying stream).
+        let cancels = CancelRecorder()
+        let counted = CallCounter()
+        let service = ScriptedStreamingService(scripts: [.chunks(["a", "b"])], cancelRecorder: cancels)
+        let provider = Provider(baseURL: "https://example.com", http: service)
+            .intercept { req, next in
+                let res = try await next(req)
+                guard let streaming = res as? StreamingResponse else { return res }
+                let inner = streaming.chunks
+                return streaming.replacing(chunks: AsyncThrowingStream { continuation in
+                    let pump = Task {
+                        do {
+                            for try await chunk in inner {
+                                counted.increment()
+                                continuation.yield(chunk)
+                            }
+                            continuation.finish()
+                        } catch {
+                            continuation.finish(throwing: error)
+                        }
+                    }
+                    continuation.onTermination = { _ in pump.cancel() }
+                })
+            }
+        var req = provider.newBuilder(method: "GET", path: "big")
+        let response = try await provider.stream(&req)
+
+        let chunks = try await collect(response.chunks)
+        XCTAssertEqual(chunks.map { String(decoding: $0, as: UTF8.self) }, ["a", "b"])
+        XCTAssertEqual(counted.count, 2)
+        // No cancellation: the wrapped response IS the created stream.
+        XCTAssertEqual(cancels.cancelledStreams, [])
+    }
+
     func testBufferedSubstitutionDowngradesToSingleChunk() async throws {
         let cancels = CancelRecorder()
         let service = ScriptedStreamingService(scripts: [.chunks(["live"])], cancelRecorder: cancels)
@@ -227,6 +267,23 @@ final class StreamingTests: XCTestCase {
 }
 
 // MARK: - Fakes
+
+private final class CallCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _count = 0
+
+    var count: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return _count
+    }
+
+    func increment() {
+        lock.lock()
+        _count += 1
+        lock.unlock()
+    }
+}
 
 private final class CancelRecorder: @unchecked Sendable {
     private let lock = NSLock()
