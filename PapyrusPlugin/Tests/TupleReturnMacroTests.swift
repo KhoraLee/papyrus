@@ -212,13 +212,16 @@ final class TupleReturnMacroTests: XCTestCase {
 
             final class UsersMock: Users, Sendable {
                 private let notMockedError: any Error
+                private let behavior: Papyrus.MockBehavior
                 private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])
 
-                nonisolated init(notMockedError: any Error = PapyrusError("Not mocked")) {
+                nonisolated init(notMockedError: any Error = PapyrusError("Not mocked"), behavior: Papyrus.MockBehavior = .init()) {
                     self.notMockedError = notMockedError
+                    self.behavior = behavior
                 }
 
                 nonisolated func user(id: Path<Int>) async throws -> (User, PapyrusResponse) {
+                    try await behavior.simulate()
                     let mocker = mocks.withLock { resource in
                         resource["user"] as? @Sendable (Path<Int>) async throws -> (User, PapyrusResponse)
                     }

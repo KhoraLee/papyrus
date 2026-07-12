@@ -40,6 +40,51 @@ final class MockTests: XCTestCase {
 
         XCTAssertEqual(results, Set(0..<10))
     }
+
+    // MARK: - MockBehavior integration (F-05)
+
+    func testFailureBehaviorThrowsEvenWhenMocked() async {
+        // failurePercent 100: every call fails with the simulated transport
+        // error, regardless of a registered mock.
+        let mock = _CounterMock(behavior: MockBehavior(failurePercent: 100))
+        mock.mockGet { $0 }
+
+        do {
+            _ = try await mock.get(id: 1)
+            XCTFail("Expected the simulated failure")
+        } catch let error as PapyrusError {
+            XCTAssertEqual(error.message, "Simulated transport failure.")
+        } catch {
+            XCTFail("Expected PapyrusError, got \(error)")
+        }
+    }
+
+    func testFailureBehaviorPrecedesNotMockedError() async {
+        // The behavior runs on every path — like retrofit-mock, an
+        // unregistered endpoint still rolls (and here fails) first.
+        let mock = _CounterMock(
+            notMockedError: PapyrusError("not mocked"),
+            behavior: MockBehavior(failurePercent: 100)
+        )
+
+        do {
+            _ = try await mock.get(id: 1)
+            XCTFail("Expected the simulated failure")
+        } catch let error as PapyrusError {
+            XCTAssertEqual(error.message, "Simulated transport failure.")
+        } catch {
+            XCTFail("Expected PapyrusError, got \(error)")
+        }
+    }
+
+    func testNeutralDefaultBehaviorLeavesMocksUntouched() async throws {
+        // MockBehavior() is neutral — the pre-F-05 construction paths and
+        // semantics are unchanged (decision 1).
+        let mock = _CounterMock()
+        mock.mockGet { $0 }
+        let value = try await mock.get(id: 7)
+        XCTAssertEqual(value, 7)
+    }
 }
 
 @Mock

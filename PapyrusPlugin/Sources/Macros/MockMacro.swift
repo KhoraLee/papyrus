@@ -56,10 +56,14 @@ extension API {
         // `ResourceMutex` whose resource type is `[String: any Sendable]`.
         return Declaration("final class \(name)\(suffix): \(name), Sendable", isType: true) {
             "private let notMockedError: any Error"
+            // F-05: simulated network behavior; the default is neutral so
+            // existing mocks and their callers are unaffected.
+            "private let behavior: Papyrus.MockBehavior"
             "private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])"
 
-            Declaration("init(notMockedError: any Error = PapyrusError(\"Not mocked\"))") {
+            Declaration("init(notMockedError: any Error = PapyrusError(\"Not mocked\"), behavior: Papyrus.MockBehavior = .init())") {
                 "self.notMockedError = notMockedError"
+                "self.behavior = behavior"
             }
             .access(access)
             .nonisolated()
@@ -92,6 +96,12 @@ extension API {
 extension API.Endpoint {
     fileprivate func mockFunction() -> Declaration {
         Declaration("func \(name)\(functionSignature)") {
+            // F-05: delay + failure/error rolls apply to every path —
+            // including not-mocked calls, like retrofit-mock — and run
+            // OUTSIDE the lock below (runbook §5-5: no awaiting under the
+            // pthread mutex).
+            "try await behavior.simulate()"
+
             // Fetch the mock closure under a synchronous lock, then invoke it
             // outside the lock. Awaiting while holding the pthread mutex is
             // undefined behavior: after a suspension point the unlock can

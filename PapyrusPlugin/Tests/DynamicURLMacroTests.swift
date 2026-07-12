@@ -147,13 +147,16 @@ final class DynamicURLMacroTests: XCTestCase {
 
             final class FilesMock: Files, Sendable {
                 private let notMockedError: any Error
+                private let behavior: Papyrus.MockBehavior
                 private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])
 
-                nonisolated init(notMockedError: any Error = PapyrusError("Not mocked")) {
+                nonisolated init(notMockedError: any Error = PapyrusError("Not mocked"), behavior: Papyrus.MockBehavior = .init()) {
                     self.notMockedError = notMockedError
+                    self.behavior = behavior
                 }
 
                 nonisolated func download(url: Url<String>) async throws -> String {
+                    try await behavior.simulate()
                     let mocker = mocks.withLock { resource in
                         resource["download"] as? @Sendable (Url<String>) async throws -> String
                     }

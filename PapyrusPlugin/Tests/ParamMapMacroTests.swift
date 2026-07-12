@@ -146,13 +146,16 @@ final class ParamMapMacroTests: XCTestCase {
 
             final class SearchMock: Search, Sendable {
                 private let notMockedError: any Error
+                private let behavior: Papyrus.MockBehavior
                 private let mocks: Papyrus.ResourceMutex<[String: any Sendable]> = .init(resource: [:])
 
-                nonisolated init(notMockedError: any Error = PapyrusError("Not mocked")) {
+                nonisolated init(notMockedError: any Error = PapyrusError("Not mocked"), behavior: Papyrus.MockBehavior = .init()) {
                     self.notMockedError = notMockedError
+                    self.behavior = behavior
                 }
 
                 nonisolated func search(filters: QueryMap<String>) async throws -> String {
+                    try await behavior.simulate()
                     let mocker = mocks.withLock { resource in
                         resource["search"] as? @Sendable (QueryMap<String>) async throws -> String
                     }
