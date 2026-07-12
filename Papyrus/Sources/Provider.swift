@@ -75,7 +75,60 @@ public final class Provider: Sendable {
     @discardableResult
     public func request(_ builder: inout RequestBuilder) async throws -> any PapyrusResponse {
         let request = try createRequest(&builder)
-        var next: @Sendable (any PapyrusRequest) async throws -> any PapyrusResponse = http.request
+        let chain = interceptorChain(innermost: http.request)
+
+        // F-08: the endpoint metadata rides a TaskLocal across the
+        // interceptor chain and the HTTPService call. Modifiers ran before
+        // this point and read builder.endpoint directly.
+        return try await PapyrusContext.$endpoint.withValue(builder.endpoint) {
+            try await chain(request)
+        }
+    }
+
+    /// Executes the request expecting a streamed body (F-03). The
+    /// configured service must adopt ``StreamingHTTPService``; the
+    /// response travels the same interceptor chain as `request(_:)`
+    /// (head-only — see ``StreamingResponse``), and this method centrally
+    /// tracks every stream the chain creates: abandoned ones (a retry's
+    /// first attempt, say) are deterministically cancelled, a buffered
+    /// substitution (`body != nil`, e.g. a cache hit) is downgraded to a
+    /// single-chunk stream, and a substitution that LOSES a created stream
+    /// throws — loudly, in release too, because that is the one case where
+    /// data actually disappears.
+    public func stream(_ builder: inout RequestBuilder) async throws -> StreamingResponse {
+        let request = try createRequest(&builder)
+        guard let streaming = http as? StreamingHTTPService else {
+            throw PapyrusError("The configured HTTPService (\(type(of: http))) does not support streaming; adopt StreamingHTTPService to enable it.")
+        }
+
+        let tracker = StreamTracker()
+        let chain = interceptorChain(innermost: { req in
+            let response = try await streaming.stream(req)
+            tracker.record(response)
+            return response
+        })
+
+        let endpoint = builder.endpoint
+        let returned: any PapyrusResponse
+        do {
+            returned = try await PapyrusContext.$endpoint.withValue(endpoint) {
+                try await chain(request)
+            }
+        } catch {
+            // The chain threw past a created stream — clean up transport.
+            tracker.cancelAll(except: nil)
+            throw error
+        }
+
+        return try tracker.resolve(returned)
+    }
+
+    /// The interceptor chain folded over `innermost` (first registered =
+    /// outermost) — shared by `request(_:)` and `stream(_:)`.
+    private func interceptorChain(
+        innermost: @escaping @Sendable (any PapyrusRequest) async throws -> any PapyrusResponse
+    ) -> @Sendable (any PapyrusRequest) async throws -> any PapyrusResponse {
+        var next = innermost
         interceptors.withLock { resource in
             for interceptor in resource.reversed() {
                 let _next = next
@@ -83,13 +136,7 @@ public final class Provider: Sendable {
             }
         }
 
-        // F-08: the endpoint metadata rides a TaskLocal across the
-        // interceptor chain and the HTTPService call. Modifiers ran before
-        // this point and read builder.endpoint directly.
-        let chain = next
-        return try await PapyrusContext.$endpoint.withValue(builder.endpoint) {
-            try await chain(request)
-        }
+        return next
     }
 
     private func createRequest(_ builder: inout RequestBuilder) throws -> any PapyrusRequest {
