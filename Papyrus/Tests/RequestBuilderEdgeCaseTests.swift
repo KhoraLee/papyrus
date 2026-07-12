@@ -225,22 +225,41 @@ final class RequestBuilderEdgeCaseTests: XCTestCase {
 
     // MARK: - Path Normalization
 
-    func testTrailingSlashInPathIsDropped() throws {
-        // NOTE: current behavior — audit m1. Empty path segments are dropped
-        // by `split(separator: "/")`, so a trailing slash does not survive.
+    func testTrailingSlashInPathIsPreserved() throws {
+        // m1 (fixed 2026-07-12, same demand as upstream #67): the path is
+        // sent as written — Django/Rails-style servers distinguish `/x`
+        // from `/x/`.
         let req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "baz/")
-        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/baz")
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/baz/")
     }
 
-    func testDoubleSlashesInPathAreCollapsed() throws {
-        // NOTE: current behavior — audit m1.
+    func testTrailingSlashSurvivesBeforeQueryString() throws {
+        // m1: the trailing slash also survives ahead of a static query.
+        let req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "baz/?a=1")
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/baz/?a=1")
+    }
+
+    func testDoubleSlashesInPathArePreserved() throws {
+        // m1 (fixed 2026-07-12): empty segments the user wrote are kept —
+        // they are legal per RFC 3986 and can be significant.
         let req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "a//b///c")
-        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/a/b/c")
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/a//b///c")
+    }
+
+    func testSingleLeadingSlashIsConsumedByJoining() throws {
+        // m1: exactly one leading slash is the join separator (supplied by
+        // fullURL), so `/baz` does not produce a double slash…
+        let req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "/baz")
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/baz")
+
+        // …while additional leading slashes are treated as user content.
+        let doubled = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "//baz")
+        XCTAssertEqual(try doubled.fullURL().absoluteString, "https://example.com//baz")
     }
 
     func testEmptyPathResolvesToBaseURLWithTrailingSlash() throws {
-        // NOTE: current behavior — audit m1. baseURL always gains a trailing
-        // slash, whether or not it already had one.
+        // m1 (contract): baseURL always gains a trailing slash, whether or
+        // not it already had one.
         let withSlash = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "")
         XCTAssertEqual(try withSlash.fullURL().absoluteString, "https://example.com/")
 

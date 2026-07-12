@@ -263,7 +263,13 @@ public struct RequestBuilder {
     }
 
     private func parameterizedPath() throws -> String {
-        var pathComponents = path.split(separator: "/")
+        // The joining slash between baseURL and path is supplied by
+        // fullURL(), so exactly one leading slash is consumed here; every
+        // other slash the user wrote — internal empty segments and the
+        // trailing slash — is preserved (audit m1 / upstream #67: servers
+        // may distinguish `/x` from `/x/`).
+        let normalizedPath = path.hasPrefix("/") ? String(path.dropFirst()) : path
+        var pathComponents = normalizedPath.split(separator: "/", omittingEmptySubsequences: false)
         var staticQuery: Substring? = nil
 
         if let lastComponent = pathComponents.last, let startOfQuery = lastComponent.firstIndex(of: "?") {
