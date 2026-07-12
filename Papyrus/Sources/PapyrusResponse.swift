@@ -26,6 +26,13 @@ extension PapyrusResponse {
         return self
     }
     
+    /// Returns the raw response body after validating the response.
+    ///
+    /// The `decoder` parameter is intentionally unused: `Data` return types
+    /// mean "give me the raw bytes", and generated code for `-> Data`
+    /// endpoints relies on this. Note the asymmetry with the `Decodable`
+    /// overloads, which use the decoder but do **not** validate (audit m4 —
+    /// pinned contract).
     public func decode(_ type: Data?.Type = Data?.self, using decoder: any HTTPBodyDecoder) throws -> Data? {
         try validate().body
     }
@@ -38,11 +45,18 @@ extension PapyrusResponse {
         return body
     }
     
+    /// Decodes the response body with the given decoder, returning `nil` for
+    /// a nil or empty body.
+    ///
+    /// Does **not** validate the response — call ``validate()`` first if you
+    /// need status-code/transport-error checking (generated endpoint code
+    /// already does). This is the mirror image of the `Data` overloads,
+    /// which validate but return raw bytes (audit m4 — pinned contract).
     public func decode<D: Decodable>(_ type: D?.Type = D?.self, using decoder: any HTTPBodyDecoder) throws -> D? {
         guard let body, !body.isEmpty else {
             return nil
         }
-        
+
         return try decoder.decode(type, from: body)
     }
     

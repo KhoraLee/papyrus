@@ -73,9 +73,11 @@ final class ValidationTests: XCTestCase {
     // MARK: decode() — Data overloads
 
     func testDecodeOptionalDataValidatesAndIgnoresDecoder() throws {
-        // NOTE: current behavior — audit m4. The Data? overload VALIDATES the
-        // response but never touches the decoder (asymmetric with the
-        // Decodable overloads below, which do the exact opposite).
+        // m4 (resolved 2026-07-12 — pinned CONTRACT, not a bug): the Data?
+        // overload validates but never touches the decoder. Raw-body
+        // semantics are load-bearing: generated `-> Data` endpoints route
+        // here and must receive raw bytes, so "respecting" the decoder would
+        // break them (JSONDecoder would base64-interpret raw bodies).
         let body = Data("raw-bytes".utf8)
 
         // The decoder is ignored: a decoder that throws on any use proves it
@@ -130,10 +132,10 @@ final class ValidationTests: XCTestCase {
     }
 
     func testDecodeDecodableSkipsValidation() throws {
-        // NOTE: current behavior — audit m4. The Decodable overloads use the
-        // decoder but NEVER validate: a 404 response, or even a response with
-        // a transport error attached, decodes happily as long as the body
-        // parses. This is the mirror image of the Data overloads above.
+        // m4 (resolved 2026-07-12 — documented, unification deferred to 1.0):
+        // the Decodable overloads use the decoder but NEVER validate; a 404
+        // or errored response decodes happily as long as the body parses.
+        // Generated endpoint code validates separately before decoding.
         let body = Data(#"{"name":"papyrus"}"#.utf8)
 
         let failing = ScriptedResponse(body: body, statusCode: 404)
