@@ -6,7 +6,12 @@ public struct CurlLogger {
     public enum Condition: Sendable {
         case always
 
-        /// only log when the request encountered an error
+        /// Only log when the request failed: the returned response carries a
+        /// transport error (`error != nil`), has a non-2xx status code, or the
+        /// downstream chain threw. Note that the standard `URLSession` service
+        /// reports transport failures on the response rather than by throwing,
+        /// so all three are checked. A `nil` status code is not considered a
+        /// failure (mock/test-double convention, same as `validate()`).
         case onError
     }
     
@@ -31,6 +36,12 @@ extension CurlLogger: Interceptor {
 
         do {
             let res = try await next(req)
+            if condition == .onError {
+                let non2xx = res.statusCode.map { !(200..<300).contains($0) } ?? false
+                if res.error != nil || non2xx {
+                    logHandler(req.curl(sortedHeaders: true))
+                }
+            }
             return res
         } catch {
             if condition == .onError {

@@ -187,6 +187,63 @@ final class CurlTests: XCTestCase {
             XCTAssertNil(resource, "Logger did output")
         }
     }
+
+    // m17: the standard URLSession service never throws — failures arrive on
+    // response.error / statusCode, so .onError must fire on those too.
+    func testInterceptorOnErrorResponseError() async throws {
+        var req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
+        req.addHeader("High", value: "Ground")
+        let request = try TestRequest(from: req)
+
+        let message: ResourceMutex<String?> = .init(resource: nil)
+        let logger = CurlLogger(when: .onError, using: { value in
+            message.withLock { $0 = value }
+        })
+
+        _ = try await logger.intercept(req: request) { req in
+            TestResponse(request: req, error: PapyrusError("boom"))
+        }
+
+        message.withLock { resource in
+            XCTAssertNotNil(resource, "Logger did not fire on response.error")
+        }
+    }
+
+    func testInterceptorOnErrorNon2xxStatus() async throws {
+        let req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
+        let request = try TestRequest(from: req)
+
+        let message: ResourceMutex<String?> = .init(resource: nil)
+        let logger = CurlLogger(when: .onError, using: { value in
+            message.withLock { $0 = value }
+        })
+
+        _ = try await logger.intercept(req: request) { req in
+            TestResponse(request: req, statusCode: 500)
+        }
+
+        message.withLock { resource in
+            XCTAssertNotNil(resource, "Logger did not fire on non-2xx status")
+        }
+    }
+
+    func testInterceptorOnErrorSuccessStatusStaysQuiet() async throws {
+        let req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
+        let request = try TestRequest(from: req)
+
+        let message: ResourceMutex<String?> = .init(resource: nil)
+        let logger = CurlLogger(when: .onError, using: { value in
+            message.withLock { $0 = value }
+        })
+
+        _ = try await logger.intercept(req: request) { req in
+            TestResponse(request: req, statusCode: 204)
+        }
+
+        message.withLock { resource in
+            XCTAssertNil(resource, "Logger fired on a successful response")
+        }
+    }
 }
 
 private struct TestResponse: PapyrusResponse {
