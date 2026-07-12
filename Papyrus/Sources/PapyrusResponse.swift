@@ -19,6 +19,11 @@ extension PapyrusResponse {
     }
 
     /// Validates the status code of a Response, as well as any transport errors that may have occurred.
+    ///
+    /// A `nil` status code passes validation: test doubles and custom
+    /// services without HTTP status information would otherwise never
+    /// validate, so "undecidable means pass" is the deliberate convention
+    /// (audit m10). Transport errors are checked first and rethrown as-is.
     @discardableResult
     public func validate() throws -> Self {
         if let error { throw error }

@@ -49,9 +49,10 @@ final class ValidationTests: XCTestCase {
     }
 
     func testValidatePassesWhenStatusCodeIsNil() throws {
-        // NOTE: current behavior — audit m10. A response with no status code
-        // and no error validates successfully, even though nothing about it
-        // indicates success.
+        // m10 (resolved 2026-07-12 — pinned CONTRACT): a response with no
+        // status code and no error validates successfully. "Undecidable means
+        // pass" keeps status-less test doubles and custom services usable;
+        // documented on validate().
         let response = ScriptedResponse(statusCode: nil)
         XCTAssertNoThrow(try response.validate())
 
