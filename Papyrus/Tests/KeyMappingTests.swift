@@ -80,6 +80,25 @@ final class KeyMappingTests: XCTestCase {
         XCTAssertTrue(encoderA === encoderB)
     }
 
+    func testSubclassedCoderKeyMappingIsNotRevertedByNil() throws {
+        // m6 pinned limitation: subclass coders get the mapping applied IN
+        // PLACE (they can't be recreated — no required init), so setting
+        // keyMapping back to nil cannot restore the original strategy. Plain
+        // JSONEncoder/JSONDecoder instances DO revert (fresh copies are
+        // derived from the raw stored coder). Toggle KeyMapping off with a
+        // subclass coder and you keep the last mapping — documented.
+        struct P: Decodable, Equatable { let someGreatString: String }
+        var req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
+        req.responseBodyDecoder = TracingJSONDecoder()
+        req.keyMapping = .snakeCase
+        req.keyMapping = nil
+
+        let snake = Data(#"{"some_great_string":"x"}"#.utf8)
+        XCTAssertEqual(try req.responseBodyDecoder.decode(P.self, from: snake),
+                       P(someGreatString: "x"),
+                       "subclass keeps the in-place mapping after keyMapping is cleared")
+    }
+
     func testChangingKeyMappingRemapsCachedCoders() throws {
         struct Person: Decodable, Equatable { let someGreatString: String }
         var req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")

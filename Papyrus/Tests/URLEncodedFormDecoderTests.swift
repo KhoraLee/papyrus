@@ -236,6 +236,32 @@ final class URLEncodedFormDecoderTests: XCTestCase {
         XCTAssertEqual(decoded.items, [Pair(a: "1", b: "2"), Pair(a: "3", b: "4")])
     }
 
+    func testColumnOrderedMapsInsideArraysDoNotGroup() throws {
+        // m23 pinned limitation: grouping is order-sensitive by design — it
+        // matches the encoder's row-order output (all pairs of element 1,
+        // then element 2, …). Column-ordered input (all `a`s then all `b`s,
+        // which our encoder never produces) mis-groups and surfaces as a
+        // DecodingError instead of silently wrong data.
+        struct Pair: Decodable, Equatable { let a: String; let b: String }
+        struct Box: Decodable { let items: [Pair] }
+        let decoder = URLEncodedFormDecoder()
+        XCTAssertThrowsError(
+            try decoder.decode(Box.self, from: "items[][a]=1&items[][a]=3&items[][b]=2&items[][b]=4")
+        ) { error in
+            XCTAssertTrue(error is DecodingError, "Expected DecodingError, got \(error)")
+        }
+    }
+
+    func testCustomKeyMappingLooksUpPropertiesViaEncodeMapper() throws {
+        // m22 pinned semantics: property lookup uses the `to` (encode) mapper
+        // — symmetric with what the encoder writes — even when `to`/`from`
+        // are not inverses. The `from` mapper only reconstructs allKeys.
+        struct P: Decodable, Equatable { let foo: String }
+        let mapping = KeyMapping.custom(to: { $0 + "_" }, from: { "_" + $0 })
+        let decoder = URLEncodedFormDecoder(keyMapping: mapping)
+        XCTAssertEqual(try decoder.decode(P.self, from: "foo_=x"), P(foo: "x"))
+    }
+
     func testArraysInsideArraysAreNotSupported() throws {
         // Still out of scope (audit m8 remainder): `a[][]` has no encoder
         // counterpart and stays a clear error.

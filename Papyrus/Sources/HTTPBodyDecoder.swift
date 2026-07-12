@@ -18,7 +18,10 @@ extension JSONDecoder: HTTPBodyDecoder {
             // A JSONDecoder subclass can't be recreated generically (no
             // required initializer), and force-casting trapped (audit m6).
             // Apply the mapping to the receiver in place instead — reference
-            // semantics — preserving the subclass's decoding behavior.
+            // semantics — preserving the subclass's decoding behavior. Note:
+            // because this mutates the receiver, clearing the KeyMapping
+            // later cannot restore a subclass's original strategy (pinned in
+            // KeyMappingTests).
             keyDecodingStrategy = keyMapping.jsonDecodingStrategy
             return self
         }

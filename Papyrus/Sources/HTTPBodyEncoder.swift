@@ -21,7 +21,10 @@ extension JSONEncoder: HTTPBodyEncoder {
             // A JSONEncoder subclass can't be recreated generically (no
             // required initializer), and force-casting trapped (audit m6).
             // Apply the mapping to the receiver in place instead — reference
-            // semantics — preserving the subclass's encoding behavior.
+            // semantics — preserving the subclass's encoding behavior. Note:
+            // because this mutates the receiver, clearing the KeyMapping
+            // later cannot restore a subclass's original strategy (pinned in
+            // KeyMappingTests).
             keyEncodingStrategy = keyMapping.jsonEncodingStrategy
             return self
         }
