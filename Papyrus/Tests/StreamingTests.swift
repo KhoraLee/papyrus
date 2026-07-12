@@ -265,6 +265,53 @@ final class StreamingTests: XCTestCase {
         XCTAssertEqual(response.statusCode, 418)
         XCTAssertEqual(response.headers?[HTTPField.Name("x")!], "y")
     }
+
+    // MARK: - body: `get throws` (1.0)
+
+    // Flip of the 0.x pin: `body` used to return nil (with a debug-only
+    // assertion inside the chain); with SE-0310 it now throws everywhere —
+    // the head-only lie is gone from the type.
+    func testBodyAccessAlwaysThrows() {
+        let response = StreamingResponse.mock(chunks: [Data("x".utf8)])
+        XCTAssertThrowsError(try response.body) { error in
+            guard let error = error as? PapyrusError else {
+                XCTFail("Expected a PapyrusError, got \(error).")
+                return
+            }
+
+            XCTAssertTrue(error.message.contains("no buffered body"))
+        }
+    }
+
+    // F-02 interplay: on a streaming head the throwing body means "nothing
+    // buffered to decode" — validate(errorType:) must fall back to exactly
+    // validate()'s untyped error, never surface the body error.
+    func testValidateErrorTypeOnStreamingHeadFallsBackToUntypedError() {
+        struct Payload: Decodable, Sendable { let message: String }
+
+        let head = StreamingResponse.mock(statusCode: 404, chunks: [])
+        XCTAssertThrowsError(try head.validate(errorType: Payload.self, using: JSONDecoder())) { error in
+            guard let error = error as? PapyrusError else {
+                XCTFail("Expected the untyped PapyrusError, got \(error).")
+                return
+            }
+
+            XCTAssertEqual(error.message, "Unsuccessful status code: 404.")
+        }
+    }
+
+    // decodeError has no fallback by contract — the body throw propagates.
+    func testDecodeErrorOnStreamingHeadPropagatesBodyError() {
+        let head = StreamingResponse.mock(statusCode: 500, chunks: [])
+        XCTAssertThrowsError(try head.decodeError(String.self, using: JSONDecoder())) { error in
+            guard let error = error as? PapyrusError else {
+                XCTFail("Expected a PapyrusError, got \(error).")
+                return
+            }
+
+            XCTAssertTrue(error.message.contains("no buffered body"))
+        }
+    }
 }
 
 // MARK: - Fakes

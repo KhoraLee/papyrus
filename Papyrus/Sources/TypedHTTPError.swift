@@ -48,8 +48,12 @@ extension PapyrusResponse {
         // Transport errors win — no body decoding is attempted.
         if let error { throw error }
 
+        // `try?`: a throwing body (a streaming head) means "nothing
+        // buffered to decode" — it falls through to validate() below, so
+        // the HTTP error is never masked (the same rule as a non-decoding
+        // body).
         if let statusCode, !(200..<300).contains(statusCode),
-           let body, !body.isEmpty,
+           let body = try? body, !body.isEmpty,
            let payload = try? decoder.decode(E.self, from: body) {
             throw TypedHTTPError(payload: payload, response: self)
         }
@@ -68,7 +72,9 @@ extension PapyrusResponse {
         _ type: E.Type = E.self,
         using decoder: any HTTPBodyDecoder
     ) throws -> E {
-        guard let body, !body.isEmpty else {
+        // No fallback here by contract — a throwing body (streaming head)
+        // propagates as-is.
+        guard let body = try body, !body.isEmpty else {
             throw PapyrusError("Unable to decode error `\(E.self)` from a `Response`; the response body was nil or empty.", request, self)
         }
 

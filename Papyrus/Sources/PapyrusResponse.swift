@@ -3,7 +3,11 @@ import HTTPTypes
 
 public protocol PapyrusResponse: Sendable {
     var request: (any PapyrusRequest)? { get }
-    var body: Data? { get }
+    /// The buffered response body. Effectful (SE-0310) so conformers that
+    /// have no buffered body — ``StreamingResponse``, whose body arrives
+    /// via `chunks` — can throw instead of lying with nil. Buffered
+    /// conformers satisfy this with a plain stored property.
+    var body: Data? { get throws }
     /// The response's header fields, or nil if no HTTP response was received
     /// (e.g. a transport error). `HTTPFields` lookups are case-insensitive
     /// by construction and duplicate names (`Set-Cookie`) are preserved.
@@ -65,7 +69,7 @@ extension PapyrusResponse {
     /// already does). This is the mirror image of the `Data` overloads,
     /// which validate but return raw bytes (audit m4 — pinned contract).
     public func decode<D: Decodable>(_ type: D?.Type = D?.self, using decoder: any HTTPBodyDecoder) throws -> D? {
-        guard let body, !body.isEmpty else {
+        guard let body = try body, !body.isEmpty else {
             return nil
         }
 
@@ -78,7 +82,7 @@ extension PapyrusResponse {
     /// tolerate empty input are intentionally not reached; use the optional
     /// overload for empty-body endpoints.
     public func decode<D: Decodable>(_ type: D.Type = D.self, using decoder: any HTTPBodyDecoder) throws -> D {
-        guard let body else {
+        guard let body = try body else {
             throw makePapyrusError(with: "Unable to decode `\(D.self)` from a `Response`; body was nil.")
         }
 

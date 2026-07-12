@@ -28,10 +28,9 @@ public struct StreamingResponse: Sendable {
     /// URLSession path injects it). Used by `Provider.stream`'s central
     /// tracking to deterministically cancel abandoned streams.
     let cancelHandle: (@Sendable () -> Void)?
-    /// While true (inside `Provider.stream`'s interceptor chain), `body`
-    /// access trips a debug assertion — see `body`. Shared by
-    /// ``replacing(chunks:)`` rebuilds: marker identity is how the central
-    /// tracker tells "the same stream, wrapped" from a substitution.
+    /// Identity token shared by ``replacing(chunks:)`` rebuilds: marker
+    /// identity is how the central tracker tells "the same stream,
+    /// wrapped" from a substitution.
     let chainMarker: ChainMarker
 
     public init(statusCode: Int?, headers: HTTPFields?, chunks: AsyncThrowingStream<Data, any Error>) {
@@ -140,30 +139,9 @@ public struct StreamingResponse: Sendable {
         )
     }
 
-    /// Marks whether this response is currently traveling the interceptor
-    /// chain (a class so every copy of the struct shares the flag).
-    final class ChainMarker: @unchecked Sendable {
-        private let lock = NSLock()
-        private var _inChain = false
-
-        var inChain: Bool {
-            lock.lock()
-            defer { lock.unlock() }
-            return _inChain
-        }
-
-        func enterChain() {
-            lock.lock()
-            _inChain = true
-            lock.unlock()
-        }
-
-        func leaveChain() {
-            lock.lock()
-            _inChain = false
-            lock.unlock()
-        }
-    }
+    /// Pure identity token (a class so every copy of the struct shares
+    /// it) — `StreamTracker` matches streams by marker identity.
+    final class ChainMarker: Sendable {}
 }
 
 /// Head-only `PapyrusResponse` conformance so streaming responses travel
@@ -182,16 +160,16 @@ extension StreamingResponse: PapyrusResponse {
     /// Always nil: the head arriving IS transport success. Note for retry
     /// conditions: only status-based branches can fire on streaming heads.
     public var error: (any Error)? { nil }
-    /// Always nil — the body arrives via ``chunks``. Inside the interceptor
-    /// chain this access trips a debug `assertionFailure` (the stream is
-    /// unharmed; the point is discovery on the first developer test —
-    /// release stays quiet, A7). Outside the chain it is just nil.
+    /// Always throws — there is no buffered body; it arrives via
+    /// ``chunks``. `get throws` (1.0) removed the head-only lie this
+    /// property used to tell with nil + a debug-only assertion.
+    /// `validate(errorType:)` treats the throw as "nothing buffered" and
+    /// falls back to the untyped error; `decode`/`decodeError` propagate
+    /// it.
     public var body: Data? {
-        if chainMarker.inChain {
-            assertionFailure("StreamingResponse.body is always nil — the body arrives via `chunks`; cast the response to StreamingResponse instead.")
+        get throws {
+            throw PapyrusError("StreamingResponse has no buffered body — the body arrives via `chunks`; cast the response to StreamingResponse instead.")
         }
-
-        return nil
     }
 }
 
@@ -212,10 +190,8 @@ final class StreamTracker: @unchecked Sendable {
     private let lock = NSLock()
     private var created: [StreamingResponse] = []
 
-    /// Records a chain-created stream and marks it in-chain (the `body`
-    /// debug diagnostic).
+    /// Records a chain-created stream.
     func record(_ response: StreamingResponse) {
-        response.chainMarker.enterChain()
         lock.lock()
         created.append(response)
         lock.unlock()
@@ -237,11 +213,13 @@ final class StreamTracker: @unchecked Sendable {
     func resolve(_ returned: any PapyrusResponse) throws -> StreamingResponse {
         if let streaming = returned as? StreamingResponse {
             cancelAll(except: streaming)
-            streaming.chainMarker.leaveChain()
             return streaming
         }
 
-        if let body = returned.body {
+        // A custom substituted response whose `body` getter throws aborts
+        // the call with that error (streaming heads can't reach here — the
+        // cast above catches every StreamingResponse).
+        if let body = try returned.body {
             // Buffered substitution (cache hit and friends): a defined
             // downgrade to a single-chunk stream.
             cancelAll(except: nil)

@@ -63,10 +63,10 @@ final class ValidationTests: XCTestCase {
         XCTAssertEqual(try bodied.decode(Data?.self, using: JSONDecoder()), body)
     }
 
-    func testErrorResponseFactoryValidateThrowsWrappedError() {
+    func testErrorResponseFactoryValidateThrowsWrappedError() throws {
         let response: any PapyrusResponse = .error(ScriptError.transport)
         XCTAssertNil(response.statusCode)
-        XCTAssertNil(response.body)
+        XCTAssertNil(try response.body)
         XCTAssertThrowsError(try response.validate()) { error in
             XCTAssertEqual(error as? ScriptError, .transport)
         }
