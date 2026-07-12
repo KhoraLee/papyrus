@@ -35,6 +35,17 @@ public macro Multipart(_ encoder: MultipartEncoder = MultipartEncoder()) = #exte
 @attached(peer)
 public macro Coder(encoder: any HTTPBodyEncoder, decoder: any HTTPBodyDecoder) = #externalMacro(module: "PapyrusPlugin", type: "DecoratorMacro")
 
+/// Sets the request timeout in seconds (F-07). Protocol-level applies to
+/// every endpoint; a function-level attribute overrides it. For
+/// URLSession-backed requests this is `URLRequest.timeoutInterval` —
+/// URLSession's *idle* timeout (time between received data), not a
+/// whole-request limit like OkHttp's callTimeout; use
+/// `URLSessionConfiguration.timeoutIntervalForResource` or Task
+/// cancellation for that. Custom request types that don't implement
+/// `PapyrusRequest.timeout` ignore it silently.
+@attached(peer)
+public macro Timeout(_ seconds: TimeInterval) = #externalMacro(module: "PapyrusPlugin", type: "DecoratorMacro")
+
 /// Decodes non-2xx response bodies as `type` and throws
 /// ``TypedHTTPError`` carrying the decoded payload (F-02). Protocol-level
 /// applies to every endpoint; a function-level attribute overrides it.

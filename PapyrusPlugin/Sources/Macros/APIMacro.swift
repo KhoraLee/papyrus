@@ -31,6 +31,21 @@ extension API {
         // domain.
         let typeAttributes = swiftAttributes.preservedOnType(diagnosing: context)
 
+        // F-07: a negative literal timeout is almost certainly a mistake.
+        // Warning only, literals only — non-literal expressions can't be
+        // judged at expansion time, and runtime semantics stay URLSession's
+        // (never a hard error for a value the transport will interpret).
+        for attribute in attributes + endpoints.flatMap(\.attributes) {
+            if case .timeout(let seconds, let syntax) = attribute,
+               let value = Double(seconds), value < 0 {
+                context.diagnose(PapyrusDiagnostic.warning(
+                    "'@Timeout(\(seconds))' is negative and will time out immediately.",
+                    id: "timeoutNegative",
+                    at: syntax
+                ))
+            }
+        }
+
         // `Sendable` + member-level `nonisolated` let the generated struct be
         // constructed, stored (e.g. in an actor), and called from any
         // isolation domain — including clients compiled with an `@MainActor`
@@ -222,6 +237,8 @@ extension EndpointAttribute {
             // Consumed by the response handling in liveFunction, not by the
             // request builder.
             nil
+        case .timeout(let seconds, _):
+            "req.timeout = \(seconds)"
         case .json(let encoder, let decoder):
             """
             req.requestBodyEncoder = .json(\(encoder))

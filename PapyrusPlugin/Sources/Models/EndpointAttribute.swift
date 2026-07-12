@@ -15,12 +15,16 @@ enum EndpointAttribute {
     /// handling (`validate(errorType:using:)`). The syntax node is carried
     /// for anchoring the `errorBodyIgnored` warning.
     case errorBody(type: String, syntax: AttributeSyntax)
+    /// F-07 `@Timeout(30)`. The argument expression text is preserved
+    /// (non-literals like `Config.slow` pass through); the syntax node
+    /// anchors the negative-literal warning.
+    case timeout(seconds: String, syntax: AttributeSyntax)
 
     /// Every attribute name this type parses; used by
     /// `AttributeClassification` to recognize the Papyrus DSL by name, even
     /// for malformed uses that fail to parse below.
     static let names: Set<String> = [
-        "Headers", "JSON", "URLForm", "Multipart", "Coder", "KeyMapping", "Authorization", "ErrorBody"
+        "Headers", "JSON", "URLForm", "Multipart", "Coder", "KeyMapping", "Authorization", "ErrorBody", "Timeout"
     ]
 
     init?(_ attribute: AttributeSyntax) {
@@ -49,6 +53,9 @@ enum EndpointAttribute {
         case "Authorization":
             guard let firstArgument else { return nil }
             self = .authorization(value: firstArgument)
+        case "Timeout":
+            guard let firstArgument else { return nil }
+            self = .timeout(seconds: firstArgument, syntax: attribute)
         case "ErrorBody":
             guard let firstArgument else { return nil }
             // `"APIErrorPayload.self"` -> `"APIErrorPayload"`; the generated

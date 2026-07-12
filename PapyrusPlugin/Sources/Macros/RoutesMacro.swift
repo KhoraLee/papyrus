@@ -151,6 +151,8 @@ extension EndpointAttribute {
             nil
         case .errorBody: // client-side response typing (F-02); B1 deferred
             nil
+        case .timeout: // client-side transport setting (F-07)
+            nil
         }
     }
 }

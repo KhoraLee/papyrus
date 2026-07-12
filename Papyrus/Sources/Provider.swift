@@ -99,7 +99,15 @@ public final class Provider: Sendable {
 
         let url = try builder.fullURL()
         let (body, headers) = try builder.bodyAndHeaders()
-        return http.build(method: builder.method, url: url, headers: headers, body: body)
+        var request = http.build(method: builder.method, url: url, headers: headers, body: body)
+        if let timeout = builder.timeout {
+            // Dispatches to the conformer's witness because `timeout` is a
+            // protocol requirement (F-07); types that don't implement it
+            // get the no-op default and ignore the value silently.
+            request.timeout = timeout
+        }
+
+        return request
     }
 }
 

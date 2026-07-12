@@ -125,4 +125,21 @@ extension URLRequest: PapyrusRequest {
         get { allHTTPHeaderFields ?? [:] }
         set { allHTTPHeaderFields = newValue }
     }
+
+    /// Bridges to `timeoutInterval`. Note URLSession's semantics: this is
+    /// an *idle* timeout (time between received data), not a whole-request
+    /// limit like OkHttp's callTimeout — use
+    /// `URLSessionConfiguration.timeoutIntervalForResource` or Task
+    /// cancellation for that. The getter returns `timeoutInterval` as-is,
+    /// including the 60-second default ("unset" and "set to 60" are
+    /// indistinguishable); assigning nil is a no-op rather than a reset to
+    /// the default (F-07 decision 1).
+    public var timeout: TimeInterval? {
+        get { timeoutInterval }
+        set {
+            if let newValue {
+                timeoutInterval = newValue
+            }
+        }
+    }
 }

@@ -96,6 +96,13 @@ public struct RequestBuilder {
     public var headers: [String: String]
     public var queries: [ContentKey: ContentValue]
     public var body: Content?
+    /// Per-request timeout in seconds (F-07 `@Timeout`); nil keeps the
+    /// transport's default. Applied by `Provider` after the service builds
+    /// the request — request types that don't implement
+    /// `PapyrusRequest.timeout` silently ignore it. For `URLRequest` this
+    /// is URLSession's *idle* timeout (`timeoutInterval`), not a
+    /// whole-request limit.
+    public var timeout: TimeInterval?
 
     // MARK: Configuration
 
