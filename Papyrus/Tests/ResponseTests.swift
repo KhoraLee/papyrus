@@ -29,6 +29,22 @@ final class ResponseTests: XCTestCase {
         XCTAssertEqual(req.urlRequest, urlRequest)
     }
 
+    // HTTPFields stores a Cookie value split into per-cookie fields; the
+    // URLRequest bridge must reassemble them with "; " (RFC 6265), not the
+    // generic comma join.
+    func testURLRequestHeaderBridgePreservesCookieSeparator() throws {
+        var fields = HTTPFields()
+        fields[.cookie] = "a=1; b=2"
+        fields[HTTPField.Name("X-Multi")!] = "one"
+        fields.append(HTTPField(name: HTTPField.Name("X-Multi")!, value: "two"))
+
+        var urlRequest = URLRequest(url: try XCTUnwrap(URL(string: "https://example.com")))
+        urlRequest.headers = fields
+        XCTAssertEqual(urlRequest.value(forHTTPHeaderField: "Cookie"), "a=1; b=2")
+        // Non-cookie duplicates use the generic HTTP list separator.
+        XCTAssertEqual(urlRequest.value(forHTTPHeaderField: "X-Multi"), "one, two")
+    }
+
     // m11 endgame: header storage is `HTTPFields`, whose lookups are
     // case-insensitive by construction (HTTP/2 lowercases names on the wire).
     func testHeaderLookupIsCaseInsensitive() throws {

@@ -138,10 +138,15 @@ extension URLRequest: PapyrusRequest {
         }
         set {
             allHTTPHeaderFields = nil
+            var seenNames = Set<String>()
             for field in newValue {
-                // `addValue` so duplicate names survive as a comma-joined
-                // value — URLRequest's native representation for them.
-                addValue(field.value, forHTTPHeaderField: field.name.rawName)
+                guard seenNames.insert(field.name.canonicalName).inserted else { continue }
+                // One URLRequest header per name, joined by the HTTPFields
+                // subscript so the separator is name-appropriate: "; " for
+                // Cookie (RFC 6265 — HTTPFields stores cookies as split
+                // fields), ", " for everything else. A naive per-field
+                // addValue would comma-join cookies.
+                setValue(newValue[field.name], forHTTPHeaderField: field.name.rawName)
             }
         }
     }
