@@ -80,7 +80,7 @@ extension AttributeClassification {
         .union(macroEntryPoints)
 
     /// The attached macros that generate implementations from a protocol.
-    private static let macroEntryPoints: Set<String> = ["API", "Mock", "Routes"]
+    private static let macroEntryPoints: Set<String> = ["API", "Mock", "Routes", "Defaults"]
 
     /// Attributes guaranteed not to compile on the generated declarations,
     /// with the reason included in the dropped-attribute warning.

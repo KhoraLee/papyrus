@@ -9,6 +9,7 @@ struct MyPlugin: CompilerPlugin {
         RoutesMacro.self,
         MockMacro.self,
         DecoratorMacro.self,
+        DefaultsMacro.self,
     ]
 }
 #endif

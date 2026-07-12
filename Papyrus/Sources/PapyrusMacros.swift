@@ -12,6 +12,14 @@ public macro Routes() = #externalMacro(module: "PapyrusPlugin", type: "RoutesMac
 @attached(peer, names: suffixed(Mock))
 public macro Mock() = #externalMacro(module: "PapyrusPlugin", type: "MockMacro")
 
+/// Generates a protocol extension with default-argument wrappers (F-09,
+/// upstream #31/#45): every endpoint with optional parameters gains an
+/// overload defaulting them to `nil` (see `@Default` for custom values).
+/// The extension serves every conformer — generated `…API` structs and
+/// `…Mock` classes alike. Protocol-level only.
+@attached(extension, names: arbitrary)
+public macro Defaults() = #externalMacro(module: "PapyrusPlugin", type: "DefaultsMacro")
+
 // MARK: Protocol or Function attributes
 
 @attached(peer)
