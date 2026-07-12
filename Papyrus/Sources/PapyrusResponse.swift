@@ -9,6 +9,15 @@ public protocol PapyrusResponse: Sendable {
 }
 
 extension PapyrusResponse {
+    /// Case-insensitive header lookup. HTTP header names are case-insensitive
+    /// (RFC 9110) and HTTP/2 delivers them lowercased, so a plain dictionary
+    /// lookup on `headers` can miss a header that is present; use this
+    /// subscript instead. Returns the first match if duplicate names with
+    /// different casing exist.
+    public subscript(header name: String) -> String? {
+        headers?.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
+    }
+
     /// Validates the status code of a Response, as well as any transport errors that may have occurred.
     @discardableResult
     public func validate() throws -> Self {

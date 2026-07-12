@@ -27,6 +27,36 @@ final class ResponseTests: XCTestCase {
         let req: any PapyrusRequest = urlRequest
         XCTAssertEqual(req.urlRequest, urlRequest)
     }
+
+    // m11: HTTP/2 delivers header names lowercased — lookups must not depend on casing.
+    func testHeaderSubscriptIsCaseInsensitive() {
+        let res: any PapyrusResponse = HeadersResponse(headers: [
+            "content-type": "application/json",
+            "X-Rate-Limit": "10",
+        ])
+        XCTAssertEqual(res[header: "Content-Type"], "application/json")
+        XCTAssertEqual(res[header: "CONTENT-TYPE"], "application/json")
+        XCTAssertEqual(res[header: "x-rate-limit"], "10")
+        XCTAssertNil(res[header: "X-Missing"])
+    }
+
+    func testHeaderSubscriptWithNilHeaders() {
+        let res: any PapyrusResponse = CustomResponse()
+        XCTAssertNil(res[header: "Content-Type"])
+    }
+}
+
+private struct HeadersResponse: PapyrusResponse {
+    var headers: [String: String]?
+
+    init(headers: [String: String]?) {
+        self.headers = headers
+    }
+
+    var request: (any PapyrusRequest)? { nil }
+    var body: Data? { nil }
+    var statusCode: Int? { 200 }
+    var error: (any Error)? { nil }
 }
 
 private struct CustomResponse: PapyrusResponse {
