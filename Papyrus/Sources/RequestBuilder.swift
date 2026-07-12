@@ -80,6 +80,18 @@ public struct RequestBuilder {
     public var baseURL: String
     public var method: String
     public var path: String
+    /// A call-time replacement for the endpoint's URL (F-01, Retrofit
+    /// `@Url`). When set, `fullURL()` ignores `path` and resolves this
+    /// string against `baseURL` with `URL(string:relativeTo:)` — RFC 3986
+    /// browser-link semantics: absolute URLs replace the base entirely,
+    /// `/rooted` paths keep the authority, and relative paths replace the
+    /// base's last segment. Unlike Retrofit, `baseURL` is free-form, so a
+    /// missing trailing slash changes relative resolution
+    /// (`…/api` + `"foo"` → `…/foo`, `…/api/` + `"foo"` → `…/api/foo`).
+    /// The value is sent as given — it is never percent-(re)encoded —
+    /// while added queries are encoded as usual and appended. Mutually
+    /// exclusive with path parameters.
+    public var dynamicURL: String?
     public var parameters: [String: String]
     public var headers: [String: String]
     public var queries: [ContentKey: ContentValue]
@@ -159,6 +171,18 @@ public struct RequestBuilder {
         parameters[key] = value.description
     }
 
+    /// Sets the request's dynamic URL — see ``dynamicURL`` for the
+    /// resolution semantics.
+    public mutating func setDynamicURL(_ url: String) {
+        dynamicURL = url
+    }
+
+    /// Sets the request's dynamic URL from a `URL` — see ``dynamicURL``
+    /// for the resolution semantics.
+    public mutating func setDynamicURL(_ url: URL) {
+        dynamicURL = url.absoluteString
+    }
+
     public mutating func addQuery<E: Encodable>(_ key: String, value: E?, mapKey: Bool = true) {
         guard let value else { return }
         let key: ContentKey = mapKey ? .implicit(key) : .explicit(key)
@@ -223,8 +247,34 @@ public struct RequestBuilder {
     // MARK: Creating Request Parts
 
     public func fullURL() throws -> URL {
+        if let dynamicURL {
+            return try resolvedDynamicURL(dynamicURL)
+        }
+
         let trailingSlash = baseURL.last == "/" ? "" : "/"
-        let urlString = try baseURL + trailingSlash + parameterizedPath() + queryString()
+        let urlString = try baseURL + trailingSlash + parameterizedPath() + queryString(appendingTo: path)
+        guard let url = URL(string: urlString) else {
+            throw PapyrusError("Invalid URL: \(urlString)")
+        }
+
+        return url
+    }
+
+    private func resolvedDynamicURL(_ dynamicURL: String) throws -> URL {
+        // The macro rejects `Url` + `Path` at compile time; this guards
+        // manual builder use.
+        guard parameters.isEmpty else {
+            let list = parameters.keys.sorted().map { "`\($0)`" }.joined(separator: ", ")
+            throw PapyrusError("Tried to set path parameters \(list) on a request with a dynamic URL. A dynamic URL replaces the endpoint path entirely, so path parameters cannot be combined with it.")
+        }
+
+        guard let resolved = URL(string: dynamicURL, relativeTo: URL(string: baseURL))?.absoluteURL else {
+            throw PapyrusError("Malformed dynamic URL '\(dynamicURL)' against base '\(baseURL)'.")
+        }
+
+        // The "?" vs "&" decision must look at the dynamic URL itself —
+        // the endpoint `path` is empty here (m2 rule, new input).
+        let urlString = try resolved.absoluteString + queryString(appendingTo: resolved.absoluteString)
         guard let url = URL(string: urlString) else {
             throw PapyrusError("Invalid URL: \(urlString)")
         }
@@ -345,13 +395,16 @@ public struct RequestBuilder {
         return dict
     }
     
-    private func queryString() throws -> String {
+    /// Serializes `queries`, prefixed for appending to `target` (the
+    /// endpoint path, or the resolved dynamic URL): "&" if `target`
+    /// already has a query, "" if it ends in a bare "?".
+    private func queryString(appendingTo target: String) throws -> String {
         guard !queries.isEmpty else {
             return ""
         }
 
-        var prefix = path.contains("?") ? "&" : "?"
-        if path.last == "?" {
+        var prefix = target.contains("?") ? "&" : "?"
+        if target.last == "?" {
             prefix = ""
         }
 

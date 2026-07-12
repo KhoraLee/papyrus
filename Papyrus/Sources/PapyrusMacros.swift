@@ -98,3 +98,9 @@ public typealias Header<T> = T
 public typealias Query<T> = T
 public typealias Field<T> = T
 public typealias Body<T> = T
+/// Marks a parameter as the request's dynamic URL (Retrofit's `@Url`):
+/// the value replaces the endpoint's URL at call time, resolved against
+/// the provider's `baseURL` with browser-link semantics (F-01). Supported
+/// wrapped types: `String` and `Foundation.URL`; the endpoint must use a
+/// path-less method attribute (`@GET`) and no `Path` parameters.
+public typealias Url<T> = T
