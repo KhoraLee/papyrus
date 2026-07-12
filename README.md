@@ -2,12 +2,12 @@
 
 <a href="https://swift.org"><img src="https://img.shields.io/badge/Swift-5.9-orange.svg" alt="Swift Version"></a>
 <a href="https://swift.org"><img src="https://img.shields.io/badge/Swift-6.0-green.svg" alt="Swift Version"></a>
-<a href="https://github.com/PEPLGreenmate/papyrus/releases"><img src="https://img.shields.io/github/release/PEPLGreenmate/papyrus.svg" alt="Latest Release"></a>
-<a href="https://github.com/joshuawright11/papyrus/blob/main/LICENSE"><img src="https://img.shields.io/github/license/joshuawright11/papyrus.svg" alt="License"></a>
+<a href="https://github.com/KhoraLee/papyrus/releases"><img src="https://img.shields.io/github/release/KhoraLee/papyrus.svg" alt="Latest Release"></a>
+<a href="https://github.com/KhoraLee/papyrus/blob/main/LICENSE"><img src="https://img.shields.io/github/license/KhoraLee/papyrus.svg" alt="License"></a>
 
 Papyrus is a type-safe HTTP client for Swift.
 
-It reduces your network boilerplate by turning turns your APIs into clean and concise Swift protocols.
+It reduces your network boilerplate by turning your APIs into clean and concise Swift protocols.
 
 It's [Retrofit](https://github.com/square/retrofit) for Swift!
 
@@ -44,8 +44,9 @@ Annotations on the protocol, functions, and parameters help construct requests a
 3. [Responses](#responses)
 4. [Advanced](#advanced)
 5. [Testing](#testing)
-6. [Acknowledgements](#acknowledgements)
-7. [License](#license)
+6. [Contribution](#contribution)
+7. [Acknowledgements](#acknowledgements)
+8. [License](#license)
 
 ## Features
 
@@ -65,7 +66,7 @@ Annotations on the protocol, functions, and parameters help construct requests a
 
 ### Requirements
 
-Supports iOS 13+ / macOS 10.15+.
+Supports iOS 13+ / macOS 10.15+ / tvOS 13+.
 
 Keep in mind that Papyrus uses [macros](https://developer.apple.com/documentation/swift/macros) which require Swift 5.9 / Xcode 15 to compile.
 
@@ -81,7 +82,7 @@ Install Papyrus using the [Swift Package Manager](https://www.swift.org/package-
 Out of the box, Papyrus is powered by `URLSession`.
 
 ```swift
-.package(url: "https://github.com/joshuawright11/papyrus.git", from: "0.6.0")
+.package(url: "https://github.com/KhoraLee/papyrus.git", from: "0.6.25")
 ```
 
 ```swift
@@ -133,7 +134,7 @@ Function parameters on a `@GET`, `@HEAD`, or `@DELETE` request are inferred to b
 func getTransactions(merchant: String) async throws -> [Transaction]
 ```
 
-If you need to add query paramters to requests of other HTTP Verbs, mark the parameter with `Query<T>`.
+If you need to add query parameters to requests of other HTTP Verbs, mark the parameter with `Query<T>`.
 
 ```swift
 @POST("/cards") // POST /cards?username=...
@@ -202,7 +203,7 @@ func createTodo(name: Field<String>, isDone: Field<Bool>, tags: Field<[String]>)
 
 #### `Body<T>`
 
-Aternatively, the entire request body can be set using `Body<T>`. An endpoint can only have one `Body<T>` parameter and it is mutually exclusive with `Field<T>`.
+Alternatively, the entire request body can be set using `Body<T>`. An endpoint can only have one `Body<T>` parameter and it is mutually exclusive with `Field<T>`.
 
 ```swift
 struct Todo: Codable {
@@ -376,7 +377,7 @@ protocol Todos {
 
 ### Access Control
 
-When you use `@API` or [`@Mock`](#mocking-with-mock), Papyrus will generate an implementation named `<protocol>API` or `<protocol>Mock` respectively. The [access level](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/accesscontrol/) will match the access level of the protocol.
+When you use `@API` or [`@Mock`](#mock), Papyrus will generate an implementation named `<protocol>API` or `<protocol>Mock` respectively. The [access level](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/accesscontrol/) will match the access level of the protocol.
 
 ### Request Modifiers
 
@@ -486,7 +487,7 @@ func testCounting() {
 
 👋 Thanks for checking out Papyrus!
 
-If you'd like to contribute please [file an issue](https://github.com/joshuawright11/papyrus/issues), [open a pull request](https://github.com/joshuawright11/papyrus/pulls) or [start a discussion](https://github.com/joshuawright11/papyrus/discussions).
+If you'd like to contribute please [file an issue](https://github.com/KhoraLee/papyrus/issues), [open a pull request](https://github.com/KhoraLee/papyrus/pulls) or [start a discussion](https://github.com/KhoraLee/papyrus/discussions).
 
 ## Acknowledgements
 

@@ -223,7 +223,7 @@ final class RequestBuilderEdgeCaseTests: XCTestCase {
         }
     }
 
-    // MARK: - Path Normalization
+    // MARK: - Path Assembly (m1: sent as written)
 
     func testTrailingSlashInPathIsPreserved() throws {
         // m1 (fixed 2026-07-12, same demand as upstream #67): the path is

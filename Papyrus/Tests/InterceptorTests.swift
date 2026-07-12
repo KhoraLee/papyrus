@@ -273,7 +273,7 @@ final class InterceptorTests: XCTestCase {
         XCTAssertEqual(response.statusCode, 200)
     }
 
-    func testCurlLoggerOnErrorLogsOnlyWhenNextThrows() async throws {
+    func testCurlLoggerOnErrorLogsWhenNextThrows() async throws {
         // Success path: nothing is logged.
         let successLog = EventLog()
         let successService = RecordingHTTPService()

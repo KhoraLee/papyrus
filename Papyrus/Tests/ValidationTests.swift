@@ -1,10 +1,10 @@
 import XCTest
 @testable import Papyrus
 
-/// Characterization tests pinning the CURRENT behavior of
-/// `PapyrusResponse.validate()` and the `decode(_:using:)` overloads ahead of
-/// the planned concurrency refactor. These tests describe what the code does
-/// today, not necessarily what it should do — see the audit NOTEs inline.
+/// Tests for `PapyrusResponse.validate()` and the `decode(_:using:)`
+/// overloads. Most pins were promoted to contracts on 2026-07-12 (m4/m10/m18
+/// — see inline comments); remaining NOTEs describe behavior without
+/// endorsing it.
 final class ValidationTests: XCTestCase {
 
     // MARK: validate()
