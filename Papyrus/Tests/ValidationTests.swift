@@ -180,11 +180,15 @@ final class ValidationTests: XCTestCase {
         let emptyBody = ScriptedResponse(body: Data(), statusCode: 200)
         XCTAssertNil(try emptyBody.decode(Person?.self, using: ThrowingBodyDecoder()))
 
-        // NOTE: current behavior — asymmetry: the NON-optional overload only
-        // guards against nil; an empty (but non-nil) body is passed to the
-        // decoder, which throws a DecodingError instead of a PapyrusError.
-        XCTAssertThrowsError(try emptyBody.decode(Person.self, using: JSONDecoder())) { error in
-            XCTAssertTrue(error is DecodingError, "Expected DecodingError, got \(error)")
+        // m18 (fixed): the NON-optional overload throws a descriptive
+        // PapyrusError for an empty body instead of feeding empty Data to the
+        // decoder and surfacing a cryptic DecodingError.
+        XCTAssertThrowsError(try emptyBody.decode(Person.self, using: ThrowingBodyDecoder())) { error in
+            guard let papyrusError = error as? PapyrusError else {
+                return XCTFail("Expected PapyrusError, got \(error)")
+            }
+
+            XCTAssertEqual(papyrusError.message, "Unable to decode `Person` from a `Response`; the response body was empty. Use an optional return type (`Person?`) if an empty body is expected.")
         }
     }
 

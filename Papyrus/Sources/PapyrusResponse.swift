@@ -50,7 +50,11 @@ extension PapyrusResponse {
         guard let body else {
             throw makePapyrusError(with: "Unable to decode `\(D.self)` from a `Response`; body was nil.")
         }
-        
+
+        guard !body.isEmpty else {
+            throw makePapyrusError(with: "Unable to decode `\(D.self)` from a `Response`; the response body was empty. Use an optional return type (`\(D.self)?`) if an empty body is expected.")
+        }
+
         return try decoder.decode(type, from: body)
     }
     
