@@ -58,3 +58,37 @@ public struct MultipartEncoder: HTTPBodyEncoder {
             .replacingOccurrences(of: "\"", with: "%22")
     }
 }
+
+extension Part {
+    /// Converts an arbitrary multipart field value to a `Part` (upstream
+    /// #62 mixed bodies), by type:
+    /// - `String` → text part (no `Content-Type` — the standard shape for
+    ///   form-data text fields)
+    /// - `LosslessStringConvertible` scalars (Int, Double, Bool, ...) →
+    ///   `.description` as a text part
+    /// - `Data` → `application/octet-stream`
+    /// - any other `Encodable` → JSON-encoded, `application/json`
+    static func converting<E: Encodable>(_ value: E) throws -> Part {
+        if let part = value as? Part {
+            return part
+        }
+
+        if let string = value as? String {
+            return Part(data: Data(string.utf8))
+        }
+
+        if let data = value as? Data {
+            return Part(data: data, mimeType: "application/octet-stream")
+        }
+
+        if let scalar = value as? any LosslessStringConvertible {
+            return Part(data: Data(scalar.description.utf8))
+        }
+
+        do {
+            return Part(data: try JSONEncoder().encode(value), mimeType: "application/json")
+        } catch {
+            throw PapyrusError("Unable to convert a multipart field of type \(E.self) to a Part; JSON encoding failed: \(error)")
+        }
+    }
+}

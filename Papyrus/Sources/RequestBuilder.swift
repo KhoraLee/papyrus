@@ -237,6 +237,19 @@ public struct RequestBuilder {
 
     public mutating func addField<E: Encodable>(_ key: String, value: E?, mapKey: Bool = true) throws {
         guard let value else { return }
+
+        // Multipart context (upstream #62): non-Part fields are converted
+        // to Parts at add time, so Part and non-Part fields can mix in any
+        // order. The context is judged by the CONFIGURED encoder — the
+        // generated code emits @Multipart's encoder assignment before any
+        // field statements; manual builder users must likewise set
+        // `requestBodyEncoder` before adding fields, or the historic
+        // mutual-exclusion errors below apply.
+        if requestBodyEncoder is MultipartEncoder {
+            try addField(key, value: Part.converting(value), mapKey: mapKey)
+            return
+        }
+
         var fields: [ContentKey: ContentValue] = [:]
         if let body = body {
             guard case .fields(let existingFields) = body else {
