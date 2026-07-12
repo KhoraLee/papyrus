@@ -190,10 +190,12 @@ final class RequestBuilderEdgeCaseTests: XCTestCase {
     }
 
     func testStaticPathSegmentsContainingColonOrBracesAreNotParameters() throws {
-        // Only whole segments of the form ":name" or "{name}" are template
-        // tokens (mirroring `papyrusPathParameters` in the macro plugin). A
-        // colon or brace elsewhere in a segment is static content and must
-        // not be treated as a missing parameter.
+        // A ":" immediately following an identifier character ("10:30") is
+        // static content, not a parameter boundary (mirroring
+        // `papyrusPathParameters` in the macro plugin) — only a ":" at a
+        // segment start or after a non-identifier character opens a
+        // parameter (see the #60 suite above). Unclosed braces are static
+        // content too.
         let colonInside = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "times/10:30/details")
         XCTAssertEqual(try colonInside.fullURL().absoluteString, "https://example.com/times/10:30/details")
 
@@ -220,6 +222,64 @@ final class RequestBuilderEdgeCaseTests: XCTestCase {
                 error.message,
                 "Tried to set path parameter `nope` but did not find `:nope` or `{nope}` in path `users`."
             )
+        }
+    }
+
+    // MARK: - Path Parameters with Literal Suffixes (upstream #60)
+
+    func testPathParameterWithLiteralSuffixSubstituted() throws {
+        // upstream #60: in "/cask/:name.json" the parameter name ends at the
+        // first non-identifier character — ".json" is a literal suffix, not
+        // part of the name.
+        var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "cask/:name.json")
+        req.addParameter("name", value: "iterm2")
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/cask/iterm2.json")
+    }
+
+    func testPathParameterWithMultiPartLiteralSuffix() throws {
+        var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "archives/:id.tar.gz")
+        req.addParameter("id", value: "v1")
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/archives/v1.tar.gz")
+    }
+
+    func testMultiplePathParametersInOneSegment() throws {
+        // A non-identifier character ends one parameter and a fresh ":"
+        // starts the next, so one segment can hold several parameters.
+        var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "range/:from-:to")
+        req.addParameter("from", value: "1")
+        req.addParameter("to", value: "9")
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/range/1-9")
+    }
+
+    func testCurlyPathParameterWithLiteralSuffix() throws {
+        // The closing brace is an explicit boundary, so "{name}.json" works
+        // the same as ":name.json".
+        var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "cask/{name}.json")
+        req.addParameter("name", value: "iterm2")
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/cask/iterm2.json")
+    }
+
+    func testPathParameterWithLiteralSuffixValuePercentEncoded() throws {
+        // Only the parameter value is percent-encoded; the literal suffix is
+        // left as written.
+        var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "cask/:name.json")
+        req.addParameter("name", value: "a/b")
+        XCTAssertEqual(try req.fullURL().absoluteString, "https://example.com/cask/a%2Fb.json")
+    }
+
+    func testMissingPathParameterWithLiteralSuffixThrowsBareName() throws {
+        // m20 interplay: the missing-parameter error names `name`, not the
+        // whole segment `name.json`.
+        let req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "cask/:name.json")
+        XCTAssertThrowsError(try req.fullURL()) { error in
+            guard let error = error as? PapyrusError else {
+                return XCTFail("Expected a PapyrusError, got \(error).")
+            }
+
+            // The message quotes the full path, so "name.json" appears there
+            // — assert the *parameter* is reported as `name`, not `name.json`.
+            XCTAssertTrue(error.message.contains("`name`"))
+            XCTAssertFalse(error.message.contains("`name.json`"))
         }
     }
 

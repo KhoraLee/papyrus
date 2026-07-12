@@ -969,6 +969,49 @@ final class APIMacroTests: XCTestCase {
         }
     }
 
+    func testPathParameterWithLiteralSuffix() {
+        // upstream #60: ":name.json" is the parameter `name` plus the
+        // literal suffix ".json" — before the fix the whole segment was
+        // treated as a parameter named "name.json", so `name` fell through
+        // to query inference.
+        assertMacro(["API": APIMacro.self]) {
+            """
+            @API
+            protocol MyService {
+                @GET("/cask/:name.json")
+                func cask(name: String) async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol MyService {
+                @GET("/cask/:name.json")
+                func cask(name: String) async throws -> String
+            }
+
+            struct MyServiceAPI: MyService, Sendable {
+                private let provider: Papyrus.Provider
+
+                nonisolated init(provider: Papyrus.Provider) {
+                    self.provider = provider
+                }
+
+                nonisolated func cask(name: String) async throws -> String {
+                    var req = builder(method: "GET", path: "/cask/:name.json")
+                    req.addParameter("name", value: name)
+                    let res = try await self.provider.request(&req)
+                    try res.validate()
+                    return try res.decode(String.self, using: req.responseBodyDecoder)
+                }
+
+                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                    provider.newBuilder(method: method, path: path)
+                }
+            }
+            """
+        }
+    }
+
     func testSameAccess() {
         assertMacro(["API": APIMacro.self]) {
             """

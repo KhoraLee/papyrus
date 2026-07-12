@@ -278,9 +278,12 @@ public struct RequestBuilder {
             pathComponents.append(lastComponent.prefix(upTo: startOfQuery))
         }
 
-        let missingParameters = pathComponents.compactMap { component -> String? in
-            guard let name = component.papyrusPathParameterName else { return nil }
-            return parameters[name] == nil ? name : nil
+        let tokenizedComponents = pathComponents.map(\.papyrusPathTokens)
+        let templateNames = tokenizedComponents.flatMap { $0.compactMap(\.parameterName) }
+
+        var missingParameters: [String] = []
+        for name in templateNames where parameters[name] == nil && !missingParameters.contains(name) {
+            missingParameters.append(name)
         }
 
         guard missingParameters.isEmpty else {
@@ -288,18 +291,26 @@ public struct RequestBuilder {
             throw PapyrusError("Missing values for path parameters \(list) in path `\(path)`. Provide each with addParameter(_:value:).")
         }
 
-        return try parameters.reduce(into: pathComponents) { newPath, component in
-            let colonToken = ":\(component.key)"[...]
-            let curlyToken = "{\(component.key)}"[...]
-            let indices = newPath.indices.filter { newPath[$0] == colonToken || newPath[$0] == curlyToken }
-            guard !indices.isEmpty else {
-                throw PapyrusError("Tried to set path parameter `\(component.key)` but did not find `:\(component.key)` or `{\(component.key)}` in path `\(path)`.")
-            }
+        for key in parameters.keys where !templateNames.contains(key) {
+            throw PapyrusError("Tried to set path parameter `\(key)` but did not find `:\(key)` or `{\(key)}` in path `\(path)`.")
+        }
 
-            let encodedValue = component.value.addingPercentEncoding(withAllowedCharacters: .urlPathSegmentAllowed) ?? component.value
-            for index in indices {
-                newPath[index] = encodedValue[...]
-            }
+        return try tokenizedComponents.map { tokens in
+            try tokens.map { token -> String in
+                switch token {
+                case .literal(let literal):
+                    return String(literal)
+                case .parameter(let name):
+                    // Guaranteed by the missing-parameters check above.
+                    guard let value = parameters[name] else {
+                        throw PapyrusError("Missing value for path parameter `\(name)` in path `\(path)`.")
+                    }
+
+                    // Only the parameter value is percent-encoded — literal
+                    // parts of the segment are sent as written.
+                    return value.addingPercentEncoding(withAllowedCharacters: .urlPathSegmentAllowed) ?? value
+                }
+            }.joined()
         }.joined(separator: "/") + (staticQuery ?? "")
     }
 
@@ -349,19 +360,89 @@ public struct RequestBuilder {
     }
 }
 
+/// One piece of a path segment: static text or a `:name`/`{name}`
+/// parameter to substitute.
+enum PapyrusPathToken {
+    case literal(Substring)
+    case parameter(String)
+
+    var parameterName: String? {
+        if case .parameter(let name) = self { name } else { nil }
+    }
+}
+
 extension Substring {
-    /// The name of the path parameter this whole path segment represents
-    /// (":id" or "{id}"), or nil if the segment is static content. Mirrors
-    /// `papyrusPathParameters` in the macro plugin: a colon or brace
-    /// elsewhere in a segment does not make it a parameter.
-    fileprivate var papyrusPathParameterName: String? {
-        if hasPrefix(":") {
-            return String(dropFirst())
-        } else if hasPrefix("{") && hasSuffix("}") {
-            return String(dropFirst().dropLast())
-        } else {
-            return nil
+    /// Tokenizes this path segment into literal runs and path parameters
+    /// (upstream #60: `/cask/:name.json` is the parameter `name` plus the
+    /// literal suffix `.json`).
+    ///
+    /// Rules — this MUST stay character-for-character equivalent to
+    /// `papyrusPathParameters` in the macro plugin
+    /// (`PapyrusPlugin/Sources/Extensions/String+Utilities.swift`); change
+    /// the two together:
+    /// - A parameter starts at a `:` that sits at a boundary (segment start,
+    ///   or right after a character that is not `[A-Za-z0-9_]`, or right
+    ///   after another parameter) and is followed by at least one identifier
+    ///   character. Its name is the maximal `[A-Za-z0-9_]+` run; whatever
+    ///   follows is literal. A `:` inside an identifier run (`10:30`) is
+    ///   static content.
+    /// - A `{name}` parameter can sit anywhere; the closing brace is its
+    ///   boundary. An unclosed or empty brace is static content.
+    var papyrusPathTokens: [PapyrusPathToken] {
+        var tokens: [PapyrusPathToken] = []
+        var literalStart = startIndex
+        var cursor = startIndex
+        var previousIsIdentifier = false
+
+        func flushLiteral(upTo end: Index) {
+            if literalStart < end {
+                tokens.append(.literal(self[literalStart..<end]))
+            }
         }
+
+        while cursor < endIndex {
+            let character = self[cursor]
+            if character == ":", !previousIsIdentifier {
+                let nameStart = index(after: cursor)
+                var nameEnd = nameStart
+                while nameEnd < endIndex, self[nameEnd].isPathParameterIdentifier {
+                    nameEnd = index(after: nameEnd)
+                }
+
+                if nameEnd > nameStart {
+                    flushLiteral(upTo: cursor)
+                    tokens.append(.parameter(String(self[nameStart..<nameEnd])))
+                    literalStart = nameEnd
+                    cursor = nameEnd
+                    previousIsIdentifier = false
+                    continue
+                }
+            } else if character == "{" {
+                let nameStart = index(after: cursor)
+                if nameStart < endIndex, let close = self[nameStart...].firstIndex(of: "}"), close > nameStart {
+                    flushLiteral(upTo: cursor)
+                    tokens.append(.parameter(String(self[nameStart..<close])))
+                    literalStart = index(after: close)
+                    cursor = literalStart
+                    previousIsIdentifier = false
+                    continue
+                }
+            }
+
+            previousIsIdentifier = character.isPathParameterIdentifier
+            cursor = index(after: cursor)
+        }
+
+        flushLiteral(upTo: endIndex)
+        return tokens
+    }
+}
+
+extension Character {
+    /// `[A-Za-z0-9_]` — the characters that may make up a `:name` path
+    /// parameter name.
+    fileprivate var isPathParameterIdentifier: Bool {
+        isASCII && (isLetter || isNumber || self == "_")
     }
 }
 
