@@ -66,7 +66,10 @@ enum URLEncodedFormNode: CustomStringConvertible, Equatable {
 
         switch (self, keyType) {
         case (.map(let map), .map(let key)):
-            let key = keyMapping.decode(String(key))
+            // Keys are stored exactly as received; KeyMapping is applied at
+            // lookup time for property keys only, mirroring the encoder's
+            // dictionary-key exemption in `Map.addChild` (audit m22).
+            let key = String(key)
             if keys.count == 0 {
                 guard map.values[key] == nil else { throw Error.failedToDecode() }
                 map.values[key] = .leaf(value)

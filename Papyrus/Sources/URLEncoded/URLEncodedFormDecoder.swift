@@ -140,88 +140,105 @@ private class _URLEncodedFormDecoder: Decoder {
 
         let allKeys: [Key]
 
+        /// `JSONDecoder`-style dictionary exemption: form keys are stored as
+        /// received, property keys are run through the KeyMapping at lookup,
+        /// and dictionary keys are exempt — mirroring the encoder's
+        /// `Map.addChild` (audit m22).
+        private let isDictionaryKey: Bool
+
         init(container: URLEncodedFormNode.Map, decoder: _URLEncodedFormDecoder) {
             self.decoder = decoder
             self.container = container
-            self.allKeys = container.values.keys.compactMap { Key(stringValue: $0) }
+            let isDictionaryKey = "\(Key.self)" == "_DictionaryCodingKey"
+            self.isDictionaryKey = isDictionaryKey
+            self.allKeys = container.values.keys.compactMap {
+                Key(stringValue: isDictionaryKey ? $0 : decoder.options.keyMapping.decode($0))
+            }
+        }
+
+        private func node(for key: Key) -> URLEncodedFormNode? {
+            let lookup = self.isDictionaryKey
+                ? key.stringValue
+                : self.decoder.options.keyMapping.encode(key.stringValue)
+            return self.container.values[lookup]
         }
 
         func contains(_ key: Key) -> Bool {
-            return self.container.values[key.stringValue] != nil
+            return self.node(for: key) != nil
         }
 
         func decodeNil(forKey key: Key) throws -> Bool {
-            guard let node = container.values[key.stringValue] else { return true }
+            guard let node = self.node(for: key) else { return true }
             return try self.decoder.unboxNil(node)
         }
 
         func decode(_ type: Bool.Type, forKey key: Key) throws -> Bool {
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             return try self.decoder.unbox(node, as: Bool.self)
         }
 
         func decode(_ type: String.Type, forKey key: Key) throws -> String {
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             return try self.decoder.unbox(node, as: String.self)
         }
 
         func decode(_ type: Double.Type, forKey key: Key) throws -> Double {
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             return try self.decoder.unbox(node, as: Double.self)
         }
 
         func decode(_ type: Float.Type, forKey key: Key) throws -> Float {
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             return try self.decoder.unbox(node, as: Float.self)
         }
 
         func decode(_ type: Int.Type, forKey key: Key) throws -> Int {
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             return try self.decoder.unbox(node, as: Int.self)
         }
 
         func decode(_ type: Int8.Type, forKey key: Key) throws -> Int8 {
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             return try self.decoder.unbox(node, as: Int8.self)
         }
 
         func decode(_ type: Int16.Type, forKey key: Key) throws -> Int16 {
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             return try self.decoder.unbox(node, as: Int16.self)
         }
 
         func decode(_ type: Int32.Type, forKey key: Key) throws -> Int32 {
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             return try self.decoder.unbox(node, as: Int32.self)
         }
 
         func decode(_ type: Int64.Type, forKey key: Key) throws -> Int64 {
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             return try self.decoder.unbox(node, as: Int64.self)
         }
 
         func decode(_ type: UInt.Type, forKey key: Key) throws -> UInt {
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             return try self.decoder.unbox(node, as: UInt.self)
         }
 
         func decode(_ type: UInt8.Type, forKey key: Key) throws -> UInt8 {
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             return try self.decoder.unbox(node, as: UInt8.self)
         }
 
         func decode(_ type: UInt16.Type, forKey key: Key) throws -> UInt16 {
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             return try self.decoder.unbox(node, as: UInt16.self)
         }
 
         func decode(_ type: UInt32.Type, forKey key: Key) throws -> UInt32 {
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             return try self.decoder.unbox(node, as: UInt32.self)
         }
 
         func decode(_ type: UInt64.Type, forKey key: Key) throws -> UInt64 {
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             return try self.decoder.unbox(node, as: UInt64.self)
         }
 
@@ -229,7 +246,7 @@ private class _URLEncodedFormDecoder: Decoder {
             self.decoder.codingPath.append(key)
             defer { self.decoder.codingPath.removeLast() }
 
-            guard let node = container.values[key.stringValue] else {
+            guard let node = self.node(for: key) else {
                 if let t = type as? any AnyOptional.Type { return t.nil as! T }
                 throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: ""))
             }
@@ -240,7 +257,7 @@ private class _URLEncodedFormDecoder: Decoder {
             self.decoder.codingPath.append(key)
             defer { self.decoder.codingPath.removeLast() }
 
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             guard case .map(let map) = node else {
                 throw DecodingError.dataCorrupted(.init(codingPath: self.codingPath, debugDescription: "Expected a dictionary"))
             }
@@ -252,7 +269,7 @@ private class _URLEncodedFormDecoder: Decoder {
             self.decoder.codingPath.append(key)
             defer { self.decoder.codingPath.removeLast() }
 
-            guard let node = container.values[key.stringValue] else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
+            guard let node = self.node(for: key) else { throw DecodingError.keyNotFound(key, .init(codingPath: self.codingPath, debugDescription: "")) }
             guard case .array(let array) = node else {
                 throw DecodingError.dataCorrupted(.init(codingPath: self.codingPath, debugDescription: "Expected an array"))
             }

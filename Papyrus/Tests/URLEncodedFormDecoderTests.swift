@@ -230,14 +230,21 @@ final class URLEncodedFormDecoderTests: XCTestCase {
         XCTAssertEqual(decoded, Name(firstName: "John", lastName: "Doe"))
     }
 
-    func testSnakeCaseKeyMappingAppliesToDictionaryKeys() throws {
-        // NOTE: current behavior, possibly buggy — the decoder applies
-        // KeyMapping to EVERY incoming key, including dictionary keys, while
-        // the encoder exempts dictionary keys. So ["foo_bar": "x"] encodes to
-        // "foo_bar=x" but decodes back as ["fooBar": "x"] under .snakeCase —
-        // dictionaries do not round-trip.
+    func testSnakeCaseKeyMappingExemptsDictionaryKeys() throws {
+        // m22 (fixed 2026-07-12): dictionary keys are user data, not schema —
+        // the decoder now exempts them from KeyMapping exactly like the
+        // encoder does, so dictionaries round-trip.
         let decoder = URLEncodedFormDecoder(keyMapping: .snakeCase)
-        XCTAssertEqual(try decoder.decode([String: String].self, from: "foo_bar=x"), ["fooBar": "x"])
+        XCTAssertEqual(try decoder.decode([String: String].self, from: "foo_bar=x"), ["foo_bar": "x"])
+    }
+
+    func testSnakeCaseDictionaryRoundTrip() throws {
+        // m22: what the encoder writes, the decoder reads back unchanged.
+        let encoder = URLEncodedFormEncoder(keyMapping: .snakeCase)
+        let decoder = URLEncodedFormDecoder(keyMapping: .snakeCase)
+        let original = ["max_retries": "3", "someKey": "v"]
+        let encoded: String = try encoder.encode(original)
+        XCTAssertEqual(try decoder.decode([String: String].self, from: encoded), original)
     }
 
     // MARK: Date strategies
