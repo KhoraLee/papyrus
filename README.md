@@ -50,7 +50,7 @@ Annotations on the protocol, functions, and parameters help construct requests a
 ## Features
 
 -   [x] Turn REST APIs into Swift Protocols
--   [x] `async`/`await` _or_ [Callback APIs](#callback-apis)
+-   [x] Modern `async`/`await` APIs
 -   [x] JSON, URLForm and Multipart Encoding Support
 -   [x] Automatic Key Mapping
 -   [x] Sensible Parameter Defaults Based on HTTP Verb
@@ -58,8 +58,8 @@ Annotations on the protocol, functions, and parameters help construct requests a
 -   [x] Custom Interceptors & Request Builders
 -   [x] Advanced Error Handling
 -   [x] Automatic Mocks for Testing
--   [x] Powered by `URLSession` or [Alamofire](https://github.com/Alamofire/Alamofire) Out of the Box
--   [x] Linux / Swift on Server Support Powered by [async-http-client](https://github.com/swift-server/async-http-client)
+-   [x] Powered by `URLSession` Out of the Box
+-   [x] Linux / Swift on Server Support (built-in, via `FoundationNetworking`'s `URLSession`)
 
 ## Getting Started
 
@@ -91,36 +91,11 @@ Out of the box, Papyrus is powered by `URLSession`.
 </details>
 
 <details>
-  <summary>Alamofire</summary>
+  <summary>Linux</summary>
 
-### Alamofire
+### Linux
 
-If you'd prefer to use [Alamofire](https://github.com/Alamofire/Alamofire), use the `PapyrusAlamofire` product.
-
-```swift
-.package(url: "https://github.com/joshuawright11/papyrus.git", from: "0.6.0")
-```
-
-```swift
-.product(name: "PapyrusAlamofire", package: "papyrus")
-```
-
-</details>
-
-<details>
-  <summary>AsyncHTTPClient (Linux)</summary>
-
-### AsyncHTTPClient (Linux)
-
-If you're using Linux / Swift on Server, use the separate package [PapyrusAsyncHTTPClient](https://github.com/joshuawright11/papyrus-async-http-client). It's driven by the [swift-nio](https://github.com/apple/swift-nio) backed [async-http-client](https://github.com/swift-server/async-http-client).
-
-```swift
-.package(url: "https://github.com/joshuawright11/papyrus-async-http-client.git", from: "0.2.0")
-```
-
-```swift
-.product(name: "PapyrusAsyncHTTPClient", package: "papyrus-async-http-client")
-```
+Linux is supported out of the box with the same `Papyrus` product — requests are driven by `FoundationNetworking`'s `URLSession`. No separate package is needed.
 
 </details>
 
@@ -345,31 +320,21 @@ If you just want to confirm the response was successful and don't need to access
 func logout() async throws
 ```
 
-### `Response`
+### `PapyrusResponse`
 
-If you want the raw response data, e.g. to access headers, set the return type to `Response`.
+If you want the raw response data, e.g. to access headers, set the return type to `PapyrusResponse`.
 
 ```swift
 @GET("/user")
-func getUser() async throws -> Response
+func getUser() async throws -> PapyrusResponse
 
 let res = try await users.getUser()
 print("The response had headers \(res.headers)")
 ```
 
-If you'd like to automatically decode a type AND access the `Response`, you may return a tuple with both.
-
-```swift
-@GET("/user")
-func getUser() async throws -> (User, Response)
-
-let (user, res) = try await users.getUser()
-print("The response status code was: \(res.statusCode!)")
-```
-
 ### Error Handling
 
-If any errors occur while making a request, a `PapyrusError` will be thrown. Use it to access any `Request` and `Response` associated with the error.
+If any errors occur while making a request, a `PapyrusError` will be thrown. Use it to access any `PapyrusRequest` and `PapyrusResponse` associated with the error.
 
 ```swift
 @GET("/user")
@@ -399,7 +364,7 @@ func getPost(id postId: Int) async throws -> Post
 
 Often, you'll want to encode request fields and decode response fields using something other than camelCase. Instead of setting a custom key for each individual attribute, you can use `@KeyMapping` at the function or protocol level.
 
-Note that this affects `Query`, `Body`, and `Field` parameters on requests as well as decoding content from the `Response`.
+Note that this affects `Query`, `Body`, and `Field` parameters on requests as well as decoding content from the `PapyrusResponse`.
 
 ```swift
 @API
@@ -428,7 +393,7 @@ let plaid: Plaid = PlaidAPI(provider: provider)
 
 ### Interceptors
 
-You may also inspect a `Provider`'s raw `Request`s and `Response`s using `intercept()`. Make sure to call the second closure parameter if you want the request to continue.
+You may also inspect a `Provider`'s raw `PapyrusRequest`s and `PapyrusResponse`s using `intercept()`. Make sure to call the second closure parameter if you want the request to continue.
 
 ```swift
 let provider = Provider(baseURL: "http://localhost:3000")
@@ -450,28 +415,6 @@ You can isolate request modifier and interceptor logic to a specific type for us
 struct MyRequestModifier: RequestModifier { ... }
 struct MyInterceptor: Interceptor { ... }
 let provider = Provider(baseURL: "http://localhost:3000", modifiers: [MyRequestModifier()], interceptors: [MyInterceptor()])
-```
-
-### Callback APIs
-
-[Swift concurrency](https://docs.swift.org/swift-book/LanguageGuide/Concurrency.html) is the modern way of running asynchronous code in Swift.
-
-If you haven't yet migrated to Swift concurrency and need access to a callback based API, you can pass an `@escaping` completion handler as the last argument in your endpoint functions.
-
-The function must have no return type and the closure must have a single argument of type `Result<T: Codable, Error>`, `Result<Void, Error>`, or `Response` argument.
-
-```swift
-// equivalent to `func getUser() async throws -> User`
-@GET("/user")
-func getUser(callback: @escaping (Result<User, Error>) -> Void)
-
-// equivalent to `func createUser(email: String, password: String) async throws`
-@POST("/user")
-func createUser(email: String, password: String, completion: @escaping (Result<Void, Error>) -> Void)
-
-// equivalent to `func getResponse() async throws -> Response`
-@GET("/response")
-func getResponse(completion: @escaping (Response) -> Void)
 ```
 
 ## Testing
@@ -549,6 +492,8 @@ If you'd like to contribute please [file an issue](https://github.com/joshuawrig
 
 Papyrus was heavily inspired by [Retrofit](https://github.com/square/retrofit).
 
+This repository is an independently maintained continuation of [joshuawright11/papyrus](https://github.com/joshuawright11/papyrus), incorporating community work from [kevin-kp/papyrus](https://github.com/kevin-kp/papyrus).
+
 ## License
 
-Papyrus is released under an MIT license. See [License.md](License.md) for more information.
+Papyrus is released under an MIT license. See [LICENSE](LICENSE) for more information.
