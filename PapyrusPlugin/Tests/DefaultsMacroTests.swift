@@ -113,6 +113,137 @@ final class DefaultsMacroTests: XCTestCase {
         }
     }
 
+    // MARK: - @Default custom values
+
+    func testDefaultMarkerLiteralAndPriorityOverNil() {
+        // limit gets the marker value; offset (optional, unmarked) gets
+        // nil; a marked OPTIONAL parameter takes the marker value instead
+        // of nil (priority rule).
+        assertMacro(["Defaults": DefaultsMacro.self]) {
+            """
+            @Defaults
+            protocol Telegram {
+                @Default(["limit": 20, "mode": "fast"])
+                @GET("/getUpdates")
+                func updates(offset: Query<Int?>, limit: Query<Int>, mode: Query<String?>) async throws -> String
+            }
+            """
+        } expansion: {
+            """
+            protocol Telegram {
+                @Default(["limit": 20, "mode": "fast"])
+                @GET("/getUpdates")
+                func updates(offset: Query<Int?>, limit: Query<Int>, mode: Query<String?>) async throws -> String
+            }
+
+            extension Telegram {
+                func updates(offset: Query<Int?> = nil, limit: Query<Int> = 20, mode: Query<String?> = "fast") async throws -> String {
+                    try await updates(offset: offset, limit: limit, mode: mode)
+                }
+            }
+            """
+        }
+    }
+
+    func testDefaultMarkerNonLiteralExpressionPreserved() {
+        assertMacro(["Defaults": DefaultsMacro.self]) {
+            """
+            @Defaults
+            protocol Files {
+                @Papyrus.Default(["mode": Config.slow])
+                @GET("/list")
+                func list(mode: Query<Int>) async throws
+            }
+            """
+        } expansion: {
+            """
+            protocol Files {
+                @Papyrus.Default(["mode": Config.slow])
+                @GET("/list")
+                func list(mode: Query<Int>) async throws
+            }
+
+            extension Files {
+                func list(mode: Query<Int> = Config.slow) async throws {
+                    try await list(mode: mode)
+                }
+            }
+            """
+        }
+    }
+
+    func testDefaultMarkerUnknownParameterDiagnosed() {
+        assertMacro(["Defaults": DefaultsMacro.self]) {
+            """
+            @Defaults
+            protocol Files {
+                @Default(["limt": 20])
+                @GET("/list")
+                func list(limit: Query<Int>) async throws
+            }
+            """
+        } diagnostics: {
+            """
+            @Defaults
+            protocol Files {
+                @Default(["limt": 20])
+                          ┬─────
+                          ╰─ 🛑 @Default names an unknown parameter 'limt' — list has: limit.
+                @GET("/list")
+                func list(limit: Query<Int>) async throws
+            }
+            """
+        }
+    }
+
+    func testDefaultMarkerInterpolatedKeyDiagnosed() {
+        assertMacro(["Defaults": DefaultsMacro.self]) {
+            """
+            @Defaults
+            protocol Files {
+                @Default(["\\(name)": 20])
+                @GET("/list")
+                func list(limit: Query<Int>) async throws
+            }
+            """
+        } diagnostics: {
+            #"""
+            @Defaults
+            protocol Files {
+                @Default(["\(name)": 20])
+                          ┬────────
+                          ╰─ 🛑 @Default keys must be plain string literals naming a parameter (no interpolation).
+                @GET("/list")
+                func list(limit: Query<Int>) async throws
+            }
+            """#
+        }
+    }
+
+    func testDefaultMarkerNonDictionaryArgumentDiagnosed() {
+        assertMacro(["Defaults": DefaultsMacro.self]) {
+            """
+            @Defaults
+            protocol Files {
+                @Default(someValues)
+                @GET("/list")
+                func list(limit: Query<Int>) async throws
+            }
+            """
+        } diagnostics: {
+            """
+            @Defaults
+            protocol Files {
+                @Default(someValues)
+                ┬───────────────────
+                ╰─ 🛑 @Default takes a dictionary literal mapping parameter names to values, e.g. @Default(["limit": 20]).
+                @GET("/list")
+                func list(limit: Query<Int>) async throws
+            }
+            """
+        }
+    }
+
     func testNoOptionalsAnywhereWarnsNoEffect() {
         assertMacro(["Defaults": DefaultsMacro.self]) {
             """
@@ -126,7 +257,7 @@ final class DefaultsMacroTests: XCTestCase {
             """
             @Defaults
             ┬────────
-            ╰─ ⚠️ '@Defaults' has no effect here: no endpoint has an optional parameter.
+            ╰─ ⚠️ '@Defaults' has no effect here: no endpoint has an optional parameter or a '@Default' marker.
             protocol Plain {
                 @GET("/a")
                 func a(id: Query<Int>) async throws

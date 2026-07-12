@@ -78,9 +78,14 @@ extension AttributeClassification {
     private static let papyrusDSLNames: Set<String> = API.httpMethods
         .union(EndpointAttribute.names)
         .union(macroEntryPoints)
+        .union(functionMarkers)
 
     /// The attached macros that generate implementations from a protocol.
     private static let macroEntryPoints: Set<String> = ["API", "Mock", "Routes", "Defaults"]
+
+    /// Function-level markers consumed by another macro's expansion
+    /// (`@Default` is read by `@Defaults`) — Papyrus DSL, never preserved.
+    private static let functionMarkers: Set<String> = ["Default"]
 
     /// Attributes guaranteed not to compile on the generated declarations,
     /// with the reason included in the dropped-attribute warning.

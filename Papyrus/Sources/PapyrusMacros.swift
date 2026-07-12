@@ -20,6 +20,20 @@ public macro Mock() = #externalMacro(module: "PapyrusPlugin", type: "MockMacro")
 @attached(extension, names: arbitrary)
 public macro Defaults() = #externalMacro(module: "PapyrusPlugin", type: "DefaultsMacro")
 
+/// Function-level marker consumed by `@Defaults`: maps parameter names to
+/// default-value expressions, e.g. `@Default(["limit": 20])`. A dictionary
+/// literal is the only spelling Swift's macro declarations allow for
+/// arbitrary labels; keys must be plain string literals naming the
+/// parameter's internal name, values are preserved as source text
+/// (`["mode": Config.slow]` works) and type-checked when the generated
+/// extension compiles — a mismatch is reported against the `@Defaults`
+/// expansion buffer, not this marker line; trace it back via the parameter
+/// name in the message. On optional parameters the marker value replaces
+/// the automatic `nil`. Without `@Defaults` on the protocol the marker is
+/// inert.
+@attached(peer)
+public macro Default(_ values: [String: Any]) = #externalMacro(module: "PapyrusPlugin", type: "DecoratorMacro")
+
 // MARK: Protocol or Function attributes
 
 @attached(peer)

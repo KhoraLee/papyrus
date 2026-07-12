@@ -22,6 +22,9 @@ struct API {
         let genericWhereClause: GenericWhereClauseSyntax?
         let parameters: [EndpointParameter]
         let responseType: String?
+        /// The `@Default(["name": value])` marker, if present (F-09) —
+        /// consumed by `DefaultsMacro`, inert elsewhere.
+        let defaultsMarker: AttributeSyntax?
         /// Non-DSL Swift attributes on the endpoint's function
         /// (e.g. `@discardableResult`, `@available`, `@MainActor`),
         /// classified for the generation sites.
@@ -197,6 +200,7 @@ extension API {
             genericWhereClause: function.genericWhereClause,
             parameters: parameters,
             responseType: function.returnType,
+            defaultsMarker: function.functionAttributes.first { $0.normalizedName == "Default" },
             swiftAttributes: function.functionAttributes.compactMap { SwiftAttribute($0) }
         )
     }

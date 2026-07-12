@@ -25,11 +25,11 @@ public struct DefaultsMacro: ExtensionMacro {
         }
 
         let api = try API.parse(declaration)
-        let wrappers = api.endpoints.compactMap { defaultingWrapper(for: $0, access: api.access) }
+        let wrappers = try api.endpoints.compactMap { try defaultingWrapper(for: $0, access: api.access) }
 
         guard !wrappers.isEmpty else {
             context.diagnose(PapyrusDiagnostic.warning(
-                "'@Defaults' has no effect here: no endpoint has an optional parameter.",
+                "'@Defaults' has no effect here: no endpoint has an optional parameter or a '@Default' marker.",
                 id: "defaultsNoEffect",
                 at: node
             ))
@@ -52,18 +52,27 @@ public struct DefaultsMacro: ExtensionMacro {
     }
 
     /// The wrapper overload for one endpoint, or nil when nothing on it
-    /// can be defaulted. Same signature as the requirement, optionals
-    /// defaulted to nil, body forwarding every argument — the call
-    /// dispatches to the conformer's witness (verified 07-08: existential
-    /// calls reach the implementation, no ambiguity or recursion).
-    private static func defaultingWrapper(for endpoint: API.Endpoint, access: String?) -> Declaration? {
-        guard endpoint.parameters.contains(where: { isOptional($0.type) }) else {
+    /// can be defaulted. Same signature as the requirement, marker values
+    /// first then optionals defaulted to nil, body forwarding every
+    /// argument — the call dispatches to the conformer's witness (verified
+    /// 07-08: existential calls reach the implementation, no ambiguity or
+    /// recursion).
+    private static func defaultingWrapper(for endpoint: API.Endpoint, access: String?) throws -> Declaration? {
+        let markerValues = try markerValues(for: endpoint)
+        guard !markerValues.isEmpty || endpoint.parameters.contains(where: { isOptional($0.type) }) else {
             return nil
         }
 
         let parameters = endpoint.parameters.map { parameter -> String in
             let names = [parameter.label, parameter.name].compactMap { $0 }.joined(separator: " ")
-            let defaultSuffix = isOptional(parameter.type) ? " = nil" : ""
+            // A marker value overrides the automatic nil (F-09 priority).
+            let defaultSuffix: String = if let value = markerValues[parameter.name] {
+                " = \(value)"
+            } else if isOptional(parameter.type) {
+                " = nil"
+            } else {
+                ""
+            }
             return "\(names): \(parameter.type)\(defaultSuffix)"
         }
 
@@ -92,6 +101,58 @@ public struct DefaultsMacro: ExtensionMacro {
         }
         .access(access)
         .attributes(available)
+    }
+
+    /// The `@Default(["name": value])` marker's mapping for this endpoint:
+    /// parameter internal name → value expression TEXT (preserved verbatim,
+    /// like `@Timeout` arguments — non-literals such as `Config.slow` are
+    /// evaluated where the generated extension compiles). Keys must be
+    /// plain string literals naming real parameters; anything else is
+    /// diagnosed here rather than silently ignored (spec requirement).
+    private static func markerValues(for endpoint: API.Endpoint) throws -> [String: String] {
+        guard let marker = endpoint.defaultsMarker else {
+            return [:]
+        }
+
+        guard case let .argumentList(arguments) = marker.arguments,
+              let dictionary = arguments.first?.expression.as(DictionaryExprSyntax.self) else {
+            throw PapyrusDiagnostic.error(
+                "@Default takes a dictionary literal mapping parameter names to values, e.g. @Default([\"limit\": 20]).",
+                id: "defaultInvalidKey",
+                at: marker
+            )
+        }
+
+        guard case let .elements(elements) = dictionary.content else {
+            // `[:]` parses as the `.colon` case — an empty marker defaults
+            // nothing.
+            return [:]
+        }
+
+        let parameterNames = endpoint.parameters.map(\.name)
+        var values: [String: String] = [:]
+        for element in elements {
+            guard let key = element.key.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
+                // representedLiteralValue is nil for interpolations too.
+                throw PapyrusDiagnostic.error(
+                    "@Default keys must be plain string literals naming a parameter (no interpolation).",
+                    id: "defaultInvalidKey",
+                    at: element.key
+                )
+            }
+
+            guard parameterNames.contains(key) else {
+                throw PapyrusDiagnostic.error(
+                    "@Default names an unknown parameter '\(key)' — \(endpoint.name) has: \(parameterNames.joined(separator: ", ")).",
+                    id: "defaultUnknownParameter",
+                    at: element.key
+                )
+            }
+
+            values[key] = element.value.trimmedDescription
+        }
+
+        return values
     }
 
     /// Whether `= nil` can default this parameter: the type itself is
