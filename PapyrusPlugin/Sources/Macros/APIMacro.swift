@@ -226,6 +226,20 @@ extension EndpointParameter {
             "try req.addField(\(name.inQuotes), value: \(name))"
         case .url:
             "req.setDynamicURL(\(name))"
+        case .queryMap:
+            """
+            for (key, value) in \(name) {
+                req.addQuery(key, value: value, mapKey: false)
+            }
+            """
+        case .fieldMap:
+            """
+            for (key, value) in \(name) {
+                try req.addField(key, value: value, mapKey: false)
+            }
+            """
+        case .headerMap:
+            "req.addHeaders(\(name))"
         }
     }
 }

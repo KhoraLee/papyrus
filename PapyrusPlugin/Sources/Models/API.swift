@@ -334,7 +334,8 @@ extension API.Endpoint {
 extension [EndpointParameter] {
     fileprivate func validated() throws -> [EndpointParameter] {
         let bodies = filter { $0.kind == .body }
-        let fields = filter { $0.kind == .field }
+        // FieldMap (F-04) shares Field's exclusivity with Body.
+        let fields = filter { $0.kind == .field || $0.kind == .fieldMap }
 
         if let body = bodies.first, let field = fields.first {
             // Anchor at whichever of the two conflicting parameters appears

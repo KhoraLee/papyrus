@@ -10,6 +10,10 @@ struct EndpointParameter {
         case path
         /// The request's dynamic URL (F-01) — `Url<String>`/`Url<URL>`.
         case url
+        /// F-04 call-time-keyed maps — emitted as loops over the dictionary.
+        case queryMap
+        case fieldMap
+        case headerMap
     }
 
     let label: String?
@@ -43,6 +47,14 @@ struct EndpointParameter {
                 .query
             } else if normalizedType.hasPrefix("Url<") {
                 .url
+            } else if normalizedType.hasPrefix("QueryMap<") {
+                .queryMap
+            } else if normalizedType.hasPrefix("FieldMap<") {
+                .fieldMap
+            } else if normalizedType == "HeaderMap" {
+                // No generic argument — an exact spelling. Other dictionary
+                // types keep the method-based query/field fallback below.
+                .headerMap
             } else if pathParameters.contains(name) {
                 // if name matches a path param, infer this belongs in path
                 .path

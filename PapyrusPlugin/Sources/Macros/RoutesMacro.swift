@@ -172,6 +172,9 @@ extension EndpointParameter {
             // Client-side only (F-01 dynamic URLs) — a server route has no
             // dynamic URL to parse. @Routes is deferred (B1); revisit there.
             nil
+        case .queryMap, .fieldMap, .headerMap:
+            // F-04 call-time maps; @Routes is deferred (B1).
+            nil
         }
     }
 }

@@ -148,6 +148,21 @@ public typealias Header<T> = T
 public typealias Query<T> = T
 public typealias Field<T> = T
 public typealias Body<T> = T
+/// A parameter holding query items whose keys are only known at call time
+/// (Retrofit's `@QueryMap`, F-04). Keys are sent verbatim — `KeyMapping`
+/// does not apply — and values are percent-encoded as usual; a nil value
+/// skips its key. Dictionary order is not preserved. Repeated keys
+/// (`[String: [T]]` fan-out) are not supported.
+public typealias QueryMap<Value: Encodable> = [String: Value]
+/// `QueryMap`'s body-field counterpart (Retrofit's `@FieldMap`, F-04).
+/// Same rules; mutually exclusive with `Body`. Under `@Multipart` the
+/// values follow the mixed-field conversion rules (upstream #62).
+public typealias FieldMap<Value: Encodable> = [String: Value]
+/// Headers whose names are only known at call time (Retrofit's
+/// `@HeaderMap`, F-04). Names are sent verbatim (no Http-Header-Case
+/// conversion); a user-supplied Content-Type/Content-Length here wins over
+/// the generated ones, like any explicit header.
+public typealias HeaderMap = [String: String]
 /// Marks a parameter as the request's dynamic URL (Retrofit's `@Url`):
 /// the value replaces the endpoint's URL at call time, resolved against
 /// the provider's `baseURL` with browser-link semantics (F-01). Supported
