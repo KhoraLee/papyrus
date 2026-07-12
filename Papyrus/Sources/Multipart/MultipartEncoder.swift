@@ -15,16 +15,26 @@ public struct MultipartEncoder: HTTPBodyEncoder {
     }
 
     public func encode(_ value: some Encodable) throws -> Data {
-        guard let parts = value as? [String: Part] else {
-            throw PapyrusError("Can only encode `[String: Part]` with `MultipartEncoder`. Got \(type(of: value)) instead. If you use @Multipart, all fields on the request must be of type Part.")
+        // Field-enumeration path: framing follows sorted keys (a
+        // Dictionary has no meaningful order).
+        if let parts = value as? [String: Part] {
+            return frame(parts.sorted(by: { $0.key < $1.key }).map { (name: $0.key, part: $0.value) })
         }
 
+        // Whole-body path (upstream #62 (ii)): the top-level keyed fields
+        // of any Encodable become parts, classified like enumerated fields
+        // (Part passthrough / text / octet-stream / JSON). Framing follows
+        // encoding order — declaration order for synthesized Codable.
+        return frame(try MultipartFieldExtractor.extract(value))
+    }
+
+    private func frame(_ parts: [(name: String, part: Part)]) -> Data {
         let initialBoundary = Data("--\(boundary)\(crlf)".utf8)
         let middleBoundary = Data("\(crlf)--\(boundary)\(crlf)".utf8)
         let finalBoundary = Data("\(crlf)--\(boundary)--\(crlf)".utf8)
 
         var body = Data()
-        for (key, part) in parts.sorted(by: { $0.key < $1.key }) {
+        for (key, part) in parts {
             body += body.isEmpty ? initialBoundary : middleBoundary
             body += partHeaderData(part, key: key)
             body += part.data

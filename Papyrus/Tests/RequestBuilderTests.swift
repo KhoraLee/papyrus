@@ -547,7 +547,11 @@ final class RequestBuilderTests: XCTestCase {
         }
     }
 
-    func testMultipartEncoderRejectsNonMultipartBody() {
+    func testMultipartEncoderRejectsNonKeyedTopLevel() {
+        // #62 (ii): arbitrary Encodable bodies are supported via their
+        // top-level keyed fields — a bare scalar has none, so it is
+        // rejected with a message naming the requirement (the exact shapes
+        // are pinned in MixedMultipartTests).
         let encoder = MultipartEncoder()
         XCTAssertThrowsError(try encoder.encode("not multipart")) { error in
             XCTAssertTrue(error is PapyrusError)

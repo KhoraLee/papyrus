@@ -160,6 +160,117 @@ final class MixedMultipartTests: XCTestCase {
         )
     }
 
+    // MARK: - Whole-body path (#62 (ii), Body<Struct> via setBody)
+
+    func testWholeBodyStructWithMixedFields() throws {
+        // The upstream #62 reproduction shape: Body<ChatBody> with a Part
+        // and a String. Framing follows declaration order.
+        struct ChatBody: Codable {
+            let image: Part
+            let msg: String
+        }
+
+        var req = multipartBuilder()
+        try req.setBody(ChatBody(image: Part(data: Data("PNG".utf8), fileName: "i.png", mimeType: "image/png"), msg: "hello"))
+        let (body, headers) = try req.bodyAndHeaders()
+
+        XCTAssertEqual(headers["Content-Type"], "multipart/form-data; boundary=b")
+        XCTAssertEqual(body?.utf8String, """
+            --b\r
+            Content-Disposition: form-data; name="image"; filename="i.png"\r
+            Content-Type: image/png\r
+            \r
+            PNG\r
+            --b\r
+            Content-Disposition: form-data; name="msg"\r
+            \r
+            hello\r
+            --b--\r
+
+            """
+        )
+    }
+
+    func testWholeBodyScalarsDataNestedAndNilOptional() throws {
+        struct Meta: Codable {
+            let x: Int
+        }
+
+        struct Upload: Codable {
+            let count: Int
+            let flag: Bool
+            let blob: Data
+            let meta: Meta
+            let skipped: String?
+        }
+
+        var req = multipartBuilder()
+        try req.setBody(Upload(count: 42, flag: true, blob: Data([0x68, 0x69]), meta: Meta(x: 7), skipped: nil))
+        let (body, _) = try req.bodyAndHeaders()
+
+        XCTAssertEqual(body?.utf8String, """
+            --b\r
+            Content-Disposition: form-data; name="count"\r
+            \r
+            42\r
+            --b\r
+            Content-Disposition: form-data; name="flag"\r
+            \r
+            true\r
+            --b\r
+            Content-Disposition: form-data; name="blob"\r
+            Content-Type: application/octet-stream\r
+            \r
+            hi\r
+            --b\r
+            Content-Disposition: form-data; name="meta"\r
+            Content-Type: application/json\r
+            \r
+            {"x":7}\r
+            --b--\r
+
+            """
+        )
+    }
+
+    func testWholeBodyNonKeyedTopLevelsThrowNamedErrors() throws {
+        let encoder = MultipartEncoder(boundary: "b")
+
+        XCTAssertThrowsError(try encoder.encode(7)) { error in
+            guard let error = error as? PapyrusError else {
+                return XCTFail("Expected PapyrusError, got \(error)")
+            }
+
+            XCTAssertTrue(error.message.contains("keyed top-level value"))
+            XCTAssertTrue(error.message.contains("single value"))
+        }
+
+        XCTAssertThrowsError(try encoder.encode([1, 2, 3])) { error in
+            guard let error = error as? PapyrusError else {
+                return XCTFail("Expected PapyrusError, got \(error)")
+            }
+
+            XCTAssertTrue(error.message.contains("got an array"))
+        }
+    }
+
+    func testWholeBodyStringDictionaryUsesKeysAsFieldNames() throws {
+        // Dictionaries other than [String: Part] flow through the
+        // extractor's keyed container with their runtime keys.
+        let encoder = MultipartEncoder(boundary: "b")
+        let body = try encoder.encode(["msg": "hello"])
+
+        XCTAssertEqual(body.utf8String, """
+            --b\r
+            Content-Disposition: form-data; name="msg"\r
+            \r
+            hello\r
+            --b--\r
+
+            """
+        )
+    }
+
     func testMutualExclusionStillThrowsWithoutMultipartEncoder() throws {
         // The conversion is gated on the CONFIGURED encoder (generated code
         // sets @Multipart's encoder before any field statements; manual
