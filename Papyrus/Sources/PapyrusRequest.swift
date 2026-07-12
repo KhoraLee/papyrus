@@ -1,9 +1,10 @@
 import Foundation
+import HTTPTypes
 
 public protocol PapyrusRequest: Sendable {
     var url: URL? { get set }
     var method: String { get set }
-    var headers: [String: String] { get set }
+    var headers: HTTPFields { get set }
     var body: Data? { get set }
     /// The request's timeout in seconds (F-07 `@Timeout`), or nil to keep
     /// the transport's default. This is a protocol REQUIREMENT (not just an

@@ -1,22 +1,25 @@
 import Foundation
+import HTTPTypes
 
 public protocol PapyrusResponse: Sendable {
     var request: (any PapyrusRequest)? { get }
     var body: Data? { get }
-    var headers: [String: String]? { get }
+    /// The response's header fields, or nil if no HTTP response was received
+    /// (e.g. a transport error). `HTTPFields` lookups are case-insensitive
+    /// by construction and duplicate names (`Set-Cookie`) are preserved.
+    var headers: HTTPFields? { get }
     var statusCode: Int? { get }
     var error: (any Error)? { get }
 }
 
 extension PapyrusResponse {
-    /// Case-insensitive header lookup. HTTP header names are case-insensitive
-    /// (RFC 9110) and HTTP/2 delivers them lowercased, so a plain dictionary
-    /// lookup on `headers` can miss a header that is present; use this
-    /// subscript instead. If duplicate names with different casing exist, an
-    /// arbitrary match is returned. (0.x stopgap — 1.0 migrates header
-    /// storage to `HTTPFields` from swift-http-types.)
+    /// Case-insensitive header lookup — 0.x stopgap kept for migration.
+    /// `HTTPFields` lookups are case-insensitive natively; use
+    /// `headers?[HTTPField.Name("...")!]` or a static name like
+    /// `headers?[.contentType]` instead.
+    @available(*, deprecated, message: "Use headers?[HTTPField.Name] — HTTPFields lookups are case-insensitive.")
     public subscript(header name: String) -> String? {
-        headers?.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
+        HTTPField.Name(name).flatMap { headers?[$0] }
     }
 
     /// Validates the status code of a Response, as well as any transport errors that may have occurred.
@@ -106,7 +109,7 @@ public struct ErrorResponse: PapyrusResponse {
 
     public var request: (any PapyrusRequest)? { nil }
     public var body: Data? { nil }
-    public var headers: [String : String]? { nil }
+    public var headers: HTTPFields? { nil }
     public var statusCode: Int? { nil }
     public var error: (any Error)? { _error }
 }

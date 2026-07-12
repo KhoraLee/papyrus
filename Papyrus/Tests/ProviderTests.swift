@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -36,7 +37,7 @@ private struct URLFormCoderProvider: CoderProvider {
 }
 
 private struct TestHTTPService: HTTPService {
-    func build(method: String, url: URL, headers: [String : String], body: Data?) -> any PapyrusRequest {
+    func build(method: String, url: URL, headers: HTTPFields, body: Data?) -> any PapyrusRequest {
         fatalError()
     }
     

@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -220,7 +221,7 @@ private struct Person: Codable, Equatable {
 private struct ScriptedResponse: PapyrusResponse {
     var request: (any PapyrusRequest)? = nil
     var body: Data? = nil
-    var headers: [String: String]? = nil
+    var headers: HTTPFields? = nil
     var statusCode: Int? = nil
     var error: (any Error)? = nil
 }

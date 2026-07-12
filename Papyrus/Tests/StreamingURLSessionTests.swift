@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 #if canImport(FoundationNetworking)
@@ -210,7 +211,7 @@ final class StreamingURLSessionTests: XCTestCase {
 private struct StubRequest: PapyrusRequest {
     var url: URL?
     var method: String = "GET"
-    var headers: [String: String] = [:]
+    var headers: HTTPFields = [:]
     var body: Data? = nil
 
     init(url: URL?) {
@@ -241,6 +242,7 @@ private final class EventRecorder: @unchecked Sendable {
 final class ScriptedURLProtocol: URLProtocol, @unchecked Sendable {
     struct Script {
         var statusCode: Int = 200
+        // Stub-side representation: feeds HTTPURLResponse(headerFields:).
         var headers: [String: String] = [:]
         var chunks: [Data] = []
         var interChunkDelay: TimeInterval = 0

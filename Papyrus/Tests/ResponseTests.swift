@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -28,18 +29,46 @@ final class ResponseTests: XCTestCase {
         XCTAssertEqual(req.urlRequest, urlRequest)
     }
 
-    // m11: HTTP/2 delivers header names lowercased — lookups must not depend on casing.
-    func testHeaderSubscriptIsCaseInsensitive() {
+    // m11 endgame: header storage is `HTTPFields`, whose lookups are
+    // case-insensitive by construction (HTTP/2 lowercases names on the wire).
+    func testHeaderLookupIsCaseInsensitive() throws {
         let res: any PapyrusResponse = HeadersResponse(headers: [
-            "content-type": "application/json",
-            "X-Rate-Limit": "10",
+            HTTPField.Name("content-type")!: "application/json",
+            HTTPField.Name("X-Rate-Limit")!: "10",
+        ])
+        XCTAssertEqual(res.headers?[.contentType], "application/json")
+        XCTAssertEqual(res.headers?[HTTPField.Name("CONTENT-TYPE")!], "application/json")
+        XCTAssertEqual(res.headers?[HTTPField.Name("x-rate-limit")!], "10")
+        XCTAssertNil(res.headers?[HTTPField.Name("X-Missing")!])
+    }
+
+    // Duplicate names (Set-Cookie) survive the representation: the plain
+    // subscript comma-joins, `values:` returns each field.
+    func testDuplicateHeaderNamesArePreserved() throws {
+        var fields = HTTPFields()
+        let setCookie = HTTPField.Name("Set-Cookie")!
+        fields.append(HTTPField(name: setCookie, value: "a=1"))
+        fields.append(HTTPField(name: setCookie, value: "b=2"))
+        let res: any PapyrusResponse = HeadersResponse(headers: fields)
+        XCTAssertEqual(res.headers?[values: setCookie], ["a=1", "b=2"])
+        XCTAssertEqual(res.headers?[setCookie], "a=1, b=2")
+    }
+
+    // The 0.x stopgap subscript stays functional through its deprecation
+    // window, now backed by HTTPFields.
+    @available(*, deprecated)
+    func testDeprecatedHeaderSubscriptStillWorks() {
+        let res: any PapyrusResponse = HeadersResponse(headers: [
+            HTTPField.Name("content-type")!: "application/json",
         ])
         XCTAssertEqual(res[header: "Content-Type"], "application/json")
         XCTAssertEqual(res[header: "CONTENT-TYPE"], "application/json")
-        XCTAssertEqual(res[header: "x-rate-limit"], "10")
         XCTAssertNil(res[header: "X-Missing"])
+        // Invalid names can't exist as fields; the lookup just misses.
+        XCTAssertNil(res[header: "not a token"])
     }
 
+    @available(*, deprecated)
     func testHeaderSubscriptWithNilHeaders() {
         let res: any PapyrusResponse = CustomResponse()
         XCTAssertNil(res[header: "Content-Type"])
@@ -47,9 +76,9 @@ final class ResponseTests: XCTestCase {
 }
 
 private struct HeadersResponse: PapyrusResponse {
-    var headers: [String: String]?
+    var headers: HTTPFields?
 
-    init(headers: [String: String]?) {
+    init(headers: HTTPFields?) {
         self.headers = headers
     }
 
@@ -62,7 +91,7 @@ private struct HeadersResponse: PapyrusResponse {
 private struct CustomResponse: PapyrusResponse {
     var request: (any PapyrusRequest)? { nil }
     var body: Data? { nil }
-    var headers: [String: String]? { nil }
+    var headers: HTTPFields? { nil }
     var statusCode: Int? { 200 }
     var error: (any Error)? { nil }
 }
@@ -70,6 +99,6 @@ private struct CustomResponse: PapyrusResponse {
 private struct CustomRequest: PapyrusRequest {
     var url: URL? = URL(string: "https://example.com")
     var method: String = "GET"
-    var headers: [String: String] = [:]
+    var headers: HTTPFields = [:]
     var body: Data? = nil
 }

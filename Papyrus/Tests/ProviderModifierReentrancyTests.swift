@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -16,11 +17,11 @@ final class ProviderModifierReentrancyTests: XCTestCase {
         let provider = Provider(baseURL: "https://example.com", http: service)
         let once = OnceFlag()
         provider.modifyRequests { req in
-            req.addHeader("X-Outer", value: "yes")
+            try req.addHeader("X-Outer", value: "yes")
             if once.tryConsume() {
                 // Re-entrant registration: this used to deadlock.
                 provider.modifyRequests { req in
-                    req.addHeader("X-Reentrant", value: "yes")
+                    try req.addHeader("X-Reentrant", value: "yes")
                 }
             }
         }
@@ -32,16 +33,16 @@ final class ProviderModifierReentrancyTests: XCTestCase {
         // running takes effect starting with the NEXT request (same as
         // interceptors).
         let firstBuilt = try XCTUnwrap(service.builtRequests.first)
-        XCTAssertEqual(firstBuilt.headers["X-Outer"], "yes")
-        XCTAssertNil(firstBuilt.headers["X-Reentrant"])
+        XCTAssertEqual(firstBuilt.headers[.xOuter], "yes")
+        XCTAssertNil(firstBuilt.headers[.xReentrant])
 
         var second = provider.newBuilder(method: "GET", path: "two")
         _ = try await provider.request(&second)
 
         XCTAssertEqual(service.builtRequests.count, 2)
         let secondBuilt = try XCTUnwrap(service.builtRequests.last)
-        XCTAssertEqual(secondBuilt.headers["X-Outer"], "yes")
-        XCTAssertEqual(secondBuilt.headers["X-Reentrant"], "yes")
+        XCTAssertEqual(secondBuilt.headers[.xOuter], "yes")
+        XCTAssertEqual(secondBuilt.headers[.xReentrant], "yes")
     }
 
     /// Building requests while other tasks register modifiers must neither
@@ -59,7 +60,7 @@ final class ProviderModifierReentrancyTests: XCTestCase {
                 }
                 group.addTask {
                     _ = provider.modifyRequests { req in
-                        req.addHeader("X-Modifier-\(i)", value: "\(i)")
+                        try req.addHeader("X-Modifier-\(i)", value: "\(i)")
                     }
                 }
             }
@@ -90,14 +91,14 @@ private final class OnceFlag: @unchecked Sendable {
 private struct FakeRequest: PapyrusRequest {
     var url: URL?
     var method: String
-    var headers: [String: String]
+    var headers: HTTPFields
     var body: Data?
 }
 
 private struct FakeResponse: PapyrusResponse {
     var request: (any PapyrusRequest)? = nil
     var body: Data? = nil
-    var headers: [String: String]? = nil
+    var headers: HTTPFields? = nil
     var statusCode: Int? = 200
     var error: (any Error)? = nil
 }
@@ -120,7 +121,7 @@ private final class RecordingHTTPService: HTTPService, @unchecked Sendable {
         return _sentRequests
     }
 
-    func build(method: String, url: URL, headers: [String: String], body: Data?) -> any PapyrusRequest {
+    func build(method: String, url: URL, headers: HTTPFields, body: Data?) -> any PapyrusRequest {
         let request = FakeRequest(url: url, method: method, headers: headers, body: body)
         lock.lock()
         _builtRequests.append(request)
@@ -134,4 +135,9 @@ private final class RecordingHTTPService: HTTPService, @unchecked Sendable {
         lock.unlock()
         return FakeResponse(request: req)
     }
+}
+
+extension HTTPField.Name {
+    fileprivate static let xOuter = HTTPField.Name("X-Outer")!
+    fileprivate static let xReentrant = HTTPField.Name("X-Reentrant")!
 }

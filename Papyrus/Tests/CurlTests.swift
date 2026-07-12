@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -17,8 +18,8 @@ final class CurlTests: XCTestCase {
 
     func testConvertHeaders() async throws {
         var req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
-        req.addHeader("Hello", value: "There")
-        req.addHeader("High", value: "Ground")
+        try req.addHeader("Hello", value: "There")
+        try req.addHeader("High", value: "Ground")
 
         let request = try TestRequest(from: req)
 
@@ -107,7 +108,7 @@ final class CurlTests: XCTestCase {
     func testInterceptorAlways() async throws {
         var req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
         req.addQuery("Hello", value: "There")
-        req.addHeader("High", value: "Ground")
+        try req.addHeader("High", value: "Ground")
         let request = try TestRequest(from: req)
 
         let message: ResourceMutex<String?> = .init(resource: nil)
@@ -138,7 +139,7 @@ final class CurlTests: XCTestCase {
     func testInterceptorOnError() async throws {
         var req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
         req.addQuery("Hello", value: "There")
-        req.addHeader("High", value: "Ground")
+        try req.addHeader("High", value: "Ground")
         let request = try TestRequest(from: req)
 
         let message: ResourceMutex<String?> = .init(resource: nil)
@@ -167,7 +168,7 @@ final class CurlTests: XCTestCase {
     func testInterceptorOnErrorNoError() async throws {
         var req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
         req.addQuery("Hello", value: "There")
-        req.addHeader("High", value: "Ground")
+        try req.addHeader("High", value: "Ground")
 
         let request = try TestRequest(from: req)
 
@@ -192,7 +193,7 @@ final class CurlTests: XCTestCase {
     // response.error / statusCode, so .onError must fire on those too.
     func testInterceptorOnErrorResponseError() async throws {
         var req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
-        req.addHeader("High", value: "Ground")
+        try req.addHeader("High", value: "Ground")
         let request = try TestRequest(from: req)
 
         let message: ResourceMutex<String?> = .init(resource: nil)
@@ -249,7 +250,7 @@ final class CurlTests: XCTestCase {
 private struct TestResponse: PapyrusResponse {
     var request: (any PapyrusRequest)? = nil
     var body: Data? = nil
-    var headers: [String : String]? = nil
+    var headers: HTTPFields? = nil
     var statusCode: Int? = nil
     var error: (any Error)? = nil
 }
@@ -257,10 +258,10 @@ private struct TestResponse: PapyrusResponse {
 private struct TestRequest: PapyrusRequest {
     var method: String
     var url: URL?
-    var headers: [String : String]
+    var headers: HTTPFields
     var body: Data?
 
-    init(method: String, url: URL?, headers: [String : String], body: Data?) {
+    init(method: String, url: URL?, headers: HTTPFields, body: Data?) {
         self.method = method
         self.url = url
         self.headers = headers

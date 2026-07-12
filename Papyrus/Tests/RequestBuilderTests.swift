@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -19,14 +20,32 @@ final class RequestBuilderTests: XCTestCase {
 
     func testHeaderCaseConversion() throws {
         var req = RequestBuilder(baseURL: "foo", method: "GET", path: "/baz")
-        req.addHeader("contentType", value: "a")
-        req.addHeader("X-Custom", value: "b")
-        req.addHeader("Authorization", value: "c")
+        try req.addHeader("contentType", value: "a")
+        try req.addHeader("X-Custom", value: "b")
+        try req.addHeader("Authorization", value: "c")
         XCTAssertEqual(req.headers, [
-            "Content-Type": "a",
-            "X-Custom": "b",
-            "Authorization": "c",
+            .contentType: "a",
+            HTTPField.Name("X-Custom")!: "b",
+            .authorization: "c",
         ])
+    }
+
+    func testAddHeaderInvalidNameThrows() throws {
+        // `HTTPField.Name` rejects non-token names (RFC 9110); the builder
+        // surfaces that as a PapyrusError instead of trapping (A7).
+        var req = RequestBuilder(baseURL: "foo", method: "GET", path: "/baz")
+        XCTAssertThrowsError(try req.addHeader("X Bad Name", value: "v", convertToHeaderCase: false)) { error in
+            guard let error = error as? PapyrusError else {
+                XCTFail("Expected a PapyrusError, got \(error).")
+                return
+            }
+
+            XCTAssertTrue(error.message.contains("X Bad Name"))
+        }
+        // Dictionary form throws too, deterministically (keys are visited
+        // sorted, and `Also:Bad` sorts before `Fine`, so nothing lands).
+        XCTAssertThrowsError(try req.addHeaders(["Fine": "v", "Also:Bad": "v"]))
+        XCTAssertTrue(req.headers.isEmpty)
     }
 
     func testMultipart() throws {
@@ -44,8 +63,8 @@ final class RequestBuilderTests: XCTestCase {
         // 0. Assert Headers
 
         XCTAssertEqual(headers, [
-            "Content-Type": "multipart/form-data; boundary=\(encoder.boundary)",
-            "Content-Length": "266"
+            .contentType: "multipart/form-data; boundary=\(encoder.boundary)",
+            .contentLength: "266"
         ])
 
         // 1. Assert Body
@@ -107,8 +126,8 @@ final class RequestBuilderTests: XCTestCase {
         // 0. Assert Headers
 
         XCTAssertEqual(headers, [
-            "Content-Type": "application/json",
-            "Content-Length": "32"
+            .contentType: "application/json",
+            .contentLength: "32"
         ])
 
         // 1. Assert Body
@@ -136,8 +155,8 @@ final class RequestBuilderTests: XCTestCase {
         // 0. Assert Headers
 
         XCTAssertEqual(headers, [
-            "Content-Type": "application/x-www-form-urlencoded",
-            "Content-Length": "11"
+            .contentType: "application/x-www-form-urlencoded",
+            .contentLength: "11"
         ])
 
         // 1. Assert Body
@@ -148,47 +167,51 @@ final class RequestBuilderTests: XCTestCase {
 
     func testUserContentTypeIsNotOverwrittenByEncoder() throws {
         var req = RequestBuilder(baseURL: "foo/", method: "POST", path: "/baz")
-        req.addHeader("Content-Type", value: "application/vnd.api+json")
+        try req.addHeader("Content-Type", value: "application/vnd.api+json")
         try req.setBody(["a": "one"])
         let (body, headers) = try req.bodyAndHeaders()
         XCTAssertNotNil(body)
-        XCTAssertEqual(headers["Content-Type"], "application/vnd.api+json")
+        XCTAssertEqual(headers[.contentType], "application/vnd.api+json")
     }
 
     func testUserContentTypeIsRespectedCaseInsensitively() throws {
         var req = RequestBuilder(baseURL: "foo/", method: "POST", path: "/baz")
-        req.addHeaders(["content-type": "application/vnd.api+json"])
+        try req.addHeaders(["content-type": "application/vnd.api+json"])
         try req.setBody(["a": "one"])
         let (_, headers) = try req.bodyAndHeaders()
-        XCTAssertEqual(headers["content-type"], "application/vnd.api+json")
-        XCTAssertNil(headers["Content-Type"])
+        // The user's field wins under any casing — exactly one field, the
+        // user's spelling preserved (`rawName`), no second one added.
+        XCTAssertEqual(headers[.contentType], "application/vnd.api+json")
+        XCTAssertEqual(headers[values: .contentType].count, 1)
+        XCTAssertEqual(headers[fields: .contentType].first?.name.rawName, "content-type")
     }
 
     func testUserContentLengthIsNotOverwritten() throws {
         var req = RequestBuilder(baseURL: "foo/", method: "POST", path: "/baz")
-        req.addHeader("Content-Length", value: "999")
+        try req.addHeader("Content-Length", value: "999")
         try req.setBody(["a": "one"])
         let (body, headers) = try req.bodyAndHeaders()
         XCTAssertNotNil(body)
-        XCTAssertEqual(headers["Content-Length"], "999")
+        XCTAssertEqual(headers[.contentLength], "999")
     }
 
     func testUserContentLengthIsRespectedCaseInsensitively() throws {
         var req = RequestBuilder(baseURL: "foo/", method: "POST", path: "/baz")
-        req.addHeaders(["content-length": "999"])
+        try req.addHeaders(["content-length": "999"])
         try req.setBody(["a": "one"])
         let (_, headers) = try req.bodyAndHeaders()
-        // The user's casing wins; no second, canonically-cased key is added.
-        XCTAssertEqual(headers["content-length"], "999")
-        XCTAssertNil(headers["Content-Length"])
+        // The user's casing wins; no second field is added.
+        XCTAssertEqual(headers[.contentLength], "999")
+        XCTAssertEqual(headers[values: .contentLength].count, 1)
+        XCTAssertEqual(headers[fields: .contentLength].first?.name.rawName, "content-length")
     }
 
     func testNoBodyOmitsContentTypeAndContentLength() throws {
         let req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
         let (body, headers) = try req.bodyAndHeaders()
         XCTAssertNil(body)
-        XCTAssertNil(headers["Content-Type"])
-        XCTAssertNil(headers["Content-Length"])
+        XCTAssertNil(headers[.contentType])
+        XCTAssertNil(headers[.contentLength])
     }
 
     // MARK: - Percent Encoding Tests

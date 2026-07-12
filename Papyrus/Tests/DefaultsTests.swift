@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -57,7 +58,7 @@ private final class URLRecordingService: HTTPService, @unchecked Sendable {
         lock.unlock()
     }
 
-    func build(method: String, url: URL, headers: [String: String], body: Data?) -> any PapyrusRequest {
+    func build(method: String, url: URL, headers: HTTPFields, body: Data?) -> any PapyrusRequest {
         record(url)
         return StubRequest(url: url, method: method, headers: headers, body: body)
     }
@@ -74,14 +75,14 @@ private final class URLRecordingService: HTTPService, @unchecked Sendable {
 private struct StubRequest: PapyrusRequest {
     var url: URL?
     var method: String
-    var headers: [String: String]
+    var headers: HTTPFields
     var body: Data?
 }
 
 private struct StubResponse: PapyrusResponse {
     let request: (any PapyrusRequest)?
     var body: Data? { Data("\"ok\"".utf8) }
-    var headers: [String: String]? { nil }
+    var headers: HTTPFields? { nil }
     var statusCode: Int? { 200 }
     var error: (any Error)? { nil }
 }

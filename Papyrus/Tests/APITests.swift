@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -120,7 +121,7 @@ fileprivate struct _HTTPServiceMock: HTTPService {
         _responseType = responseType
     }
     
-    func build(method: String, url: URL, headers: [String : String], body: Data?) -> any PapyrusRequest {
+    func build(method: String, url: URL, headers: HTTPFields, body: Data?) -> any PapyrusRequest {
         _Request(method: "", headers: [:])
     }
     
@@ -136,14 +137,14 @@ fileprivate struct _HTTPServiceMock: HTTPService {
 fileprivate struct _Request: PapyrusRequest {
     var url: URL?
     var method: String
-    var headers: [String : String]
+    var headers: HTTPFields
     var body: Data?
 }
 
 fileprivate struct _Response: PapyrusResponse {
     var request: (any PapyrusRequest)?
     var body: Data?
-    var headers: [String : String]?
+    var headers: HTTPFields?
     var statusCode: Int?
     var error: (any Error)?
 }

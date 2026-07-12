@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -174,7 +175,7 @@ final class MixedMultipartTests: XCTestCase {
         try req.setBody(ChatBody(image: Part(data: Data("PNG".utf8), fileName: "i.png", mimeType: "image/png"), msg: "hello"))
         let (body, headers) = try req.bodyAndHeaders()
 
-        XCTAssertEqual(headers["Content-Type"], "multipart/form-data; boundary=b")
+        XCTAssertEqual(headers[.contentType], "multipart/form-data; boundary=b")
         XCTAssertEqual(body?.utf8String, """
             --b\r
             Content-Disposition: form-data; name="image"; filename="i.png"\r

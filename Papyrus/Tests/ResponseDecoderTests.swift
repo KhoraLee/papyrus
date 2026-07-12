@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -75,7 +76,7 @@ fileprivate struct _Person: Decodable {
 fileprivate struct _Response : PapyrusResponse {
     var request: (any PapyrusRequest)?
     var body: Data?
-    var headers: [String : String]?
+    var headers: HTTPFields?
     var statusCode: Int?
     var error: (any Error)?
 }

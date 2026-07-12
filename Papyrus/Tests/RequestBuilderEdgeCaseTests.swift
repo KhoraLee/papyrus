@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -336,53 +337,59 @@ final class RequestBuilderEdgeCaseTests: XCTestCase {
 
     func testAddHeaderCamelCaseToHttpHeaderCaseTable() throws {
         var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "baz")
-        req.addHeader("contentType", value: "a")
-        req.addHeader("xCustom", value: "b")
-        req.addHeader("xAPIKey", value: "c")
-        req.addHeader("accept", value: "d")
-        req.addHeader("X-Foo", value: "e") // already hyphenated: unchanged
-        XCTAssertEqual(req.headers, [
-            "Content-Type": "a",
-            "X-Custom": "b",
-            "X-Api-Key": "c",
-            "Accept": "d",
-            "X-Foo": "e",
+        try req.addHeader("contentType", value: "a")
+        try req.addHeader("xCustom", value: "b")
+        try req.addHeader("xAPIKey", value: "c")
+        try req.addHeader("accept", value: "d")
+        try req.addHeader("X-Foo", value: "e") // already hyphenated: unchanged
+        // `HTTPField.Name` equality is case-insensitive, so pin the exact
+        // conversion through `rawName` — the spelling put on the wire.
+        XCTAssertEqual(req.headers.map(\.name.rawName), [
+            "Content-Type",
+            "X-Custom",
+            "X-Api-Key",
+            "Accept",
+            "X-Foo",
         ])
+        XCTAssertEqual(req.headers.map(\.value), ["a", "b", "c", "d", "e"])
     }
 
     func testAddHeaderWithConversionDisabledKeepsKeyVerbatim() throws {
         var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "baz")
-        req.addHeader("contentType", value: "a", convertToHeaderCase: false)
-        XCTAssertEqual(req.headers, ["contentType": "a"])
+        try req.addHeader("contentType", value: "a", convertToHeaderCase: false)
+        XCTAssertEqual(req.headers.map(\.name.rawName), ["contentType"])
+        XCTAssertEqual(req.headers.map(\.value), ["a"])
     }
 
     func testAddHeadersDictSkipsCaseConversion() throws {
         var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "baz")
-        req.addHeaders(["contentType": "a", "x-lower": "b"])
-        XCTAssertEqual(req.headers, ["contentType": "a", "x-lower": "b"])
+        try req.addHeaders(["contentType": "a", "x-lower": "b"])
+        // Dictionary keys land sorted (deterministic-throw order).
+        XCTAssertEqual(req.headers.map(\.name.rawName), ["contentType", "x-lower"])
+        XCTAssertEqual(req.headers.map(\.value), ["a", "b"])
     }
 
     func testAddHeaderNilValueIsSkipped() throws {
         var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "baz")
         let missing: String? = nil
-        req.addHeader("xCustom", value: missing)
+        try req.addHeader("xCustom", value: missing)
         XCTAssertEqual(req.headers, [:])
     }
 
     func testAuthorizationBearer() throws {
         var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "baz")
         req.addAuthorization(.bearer("token123"))
-        XCTAssertEqual(req.headers, ["Authorization": "Bearer token123"])
+        XCTAssertEqual(req.headers, [.authorization: "Bearer token123"])
     }
 
     func testAuthorizationBasicExactBase64() throws {
         var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "baz")
         req.addAuthorization(.basic(username: "username", password: "password"))
-        XCTAssertEqual(req.headers, ["Authorization": "Basic dXNlcm5hbWU6cGFzc3dvcmQ="])
+        XCTAssertEqual(req.headers, [.authorization: "Basic dXNlcm5hbWU6cGFzc3dvcmQ="])
 
         var short = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "baz")
         short.addAuthorization(.basic(username: "user", password: "pass"))
-        XCTAssertEqual(short.headers, ["Authorization": "Basic dXNlcjpwYXNz"])
+        XCTAssertEqual(short.headers, [.authorization: "Basic dXNlcjpwYXNz"])
     }
 
     // MARK: - KeyMapping

@@ -117,7 +117,7 @@ final class APIMacroGoldenTests: XCTestCase {
                 nonisolated func list(token: Header<String>) async throws -> String {
                     var req = builder(method: "GET", path: "users")
                     req.endpoint = Papyrus.EndpointInfo(apiName: "HeaderService", functionName: "list", method: "GET", pathTemplate: "users")
-                    req.addHeader("token", value: token, convertToHeaderCase: true)
+                    try req.addHeader("token", value: token, convertToHeaderCase: true)
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(String.self, using: req.responseBodyDecoder)
@@ -239,7 +239,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     req.endpoint = Papyrus.EndpointInfo(apiName: "MixedService", functionName: "post", method: "POST", pathTemplate: "users/:id/posts")
                     req.addParameter("id", value: id)
                     req.addQuery("draft", value: draft)
-                    req.addHeader("token", value: token, convertToHeaderCase: true)
+                    try req.addHeader("token", value: token, convertToHeaderCase: true)
                     try req.setBody(content)
                     let res = try await self.provider.request(&req)
                     try res.validate()
@@ -284,7 +284,7 @@ final class APIMacroGoldenTests: XCTestCase {
                 nonisolated func list() async throws -> String {
                     var req = builder(method: "GET", path: "users")
                     req.endpoint = Papyrus.EndpointInfo(apiName: "HeadersService", functionName: "list", method: "GET", pathTemplate: "users")
-                    req.addHeaders(["X-Custom": "Value"])
+                    try req.addHeaders(["X-Custom": "Value"])
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(String.self, using: req.responseBodyDecoder)
@@ -586,7 +586,7 @@ final class APIMacroGoldenTests: XCTestCase {
                 }
 
                 nonisolated func list() async throws -> String {
-                    var req = builder(method: "GET", path: "users")
+                    var req = try builder(method: "GET", path: "users")
                     req.endpoint = Papyrus.EndpointInfo(apiName: "SharedAttributesService", functionName: "list", method: "GET", pathTemplate: "users")
                     let res = try await self.provider.request(&req)
                     try res.validate()
@@ -594,15 +594,15 @@ final class APIMacroGoldenTests: XCTestCase {
                 }
 
                 nonisolated func create(name: String) async throws {
-                    var req = builder(method: "POST", path: "users")
+                    var req = try builder(method: "POST", path: "users")
                     req.endpoint = Papyrus.EndpointInfo(apiName: "SharedAttributesService", functionName: "create", method: "POST", pathTemplate: "users")
                     try req.addField("name", value: name)
                     try await self.provider.request(&req).validate()
                 }
 
-                nonisolated private func builder(method: String, path: String) -> Papyrus.RequestBuilder {
+                nonisolated private func builder(method: String, path: String) throws -> Papyrus.RequestBuilder {
                     var req = provider.newBuilder(method: method, path: path)
-                    req.addHeaders(["X-Custom": "Value"])
+                    try req.addHeaders(["X-Custom": "Value"])
                     req.addAuthorization(.bearer("token"))
                     return req
                 }
@@ -1076,7 +1076,7 @@ final class APIMacroGoldenTests: XCTestCase {
                 nonisolated func list() async throws -> String {
                     var req = builder(method: "GET", path: "users")
                     req.endpoint = Papyrus.EndpointInfo(apiName: "QualifiedService", functionName: "list", method: "GET", pathTemplate: "users")
-                    req.addHeaders(["X-Custom": "Value"])
+                    try req.addHeaders(["X-Custom": "Value"])
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(String.self, using: req.responseBodyDecoder)
@@ -1130,7 +1130,7 @@ final class APIMacroGoldenTests: XCTestCase {
                     req.endpoint = Papyrus.EndpointInfo(apiName: "QualifiedParameterService", functionName: "update", method: "POST", pathTemplate: "users/:id")
                     req.addParameter("id", value: id)
                     req.addQuery("filter", value: filter)
-                    req.addHeader("token", value: token, convertToHeaderCase: true)
+                    try req.addHeader("token", value: token, convertToHeaderCase: true)
                     try req.addField("name", value: name)
                     try await self.provider.request(&req).validate()
                 }

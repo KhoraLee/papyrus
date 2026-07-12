@@ -159,7 +159,7 @@ public final class RetryInterceptor: Interceptor {
         }
 
         guard policy.respectRetryAfter,
-              let header = response[header: "Retry-After"],
+              let header = response.headers?[.retryAfter],
               let retryAfter = Self.parseRetryAfter(header) else {
             return computed
         }

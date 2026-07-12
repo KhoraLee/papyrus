@@ -71,8 +71,8 @@ public extension PapyrusRequest {
         // Add method
         components.append("-X \(method)")
 
-        // Add headers
-        let headerOptions = headers.map { "-H \("\($0): \($1)".shellQuoted)" }
+        // Add headers (unsorted output follows HTTPFields insertion order)
+        let headerOptions = headers.map { "-H \("\($0.name.rawName): \($0.value)".shellQuoted)" }
         components += sortedHeaders ? headerOptions.sorted() : headerOptions
 
         // Add body

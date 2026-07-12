@@ -1,4 +1,5 @@
 import Foundation
+import HTTPTypes
 
 public struct RequestBuilder {
     public struct AuthorizationHeader {
@@ -93,7 +94,10 @@ public struct RequestBuilder {
     /// exclusive with path parameters.
     public var dynamicURL: String?
     public var parameters: [String: String]
-    public var headers: [String: String]
+    /// The request's header fields. Duplicate names are preserved in
+    /// insertion order (`HTTPFields`); lookups via `HTTPField.Name` are
+    /// case-insensitive.
+    public var headers: HTTPFields
     public var queries: [ContentKey: ContentValue]
     public var body: Content?
     /// The originating endpoint's static metadata (F-08). Filled by the
@@ -201,20 +205,30 @@ public struct RequestBuilder {
         queries[key] = ContentValue(value)
     }
 
-    public mutating func addHeaders(_ headerDict: [String: String]) {
-        for (key, value) in headerDict {
-            addHeader(key, value: value, convertToHeaderCase: false)
+    public mutating func addHeaders(_ headerDict: [String: String]) throws {
+        // Sorted so that an invalid name in the dictionary throws
+        // deterministically, not based on dictionary iteration order.
+        for (key, value) in headerDict.sorted(by: { $0.key < $1.key }) {
+            try addHeader(key, value: value, convertToHeaderCase: false)
         }
     }
 
-    public mutating func addHeader<L: LosslessStringConvertible>(_ key: String, value: L?, convertToHeaderCase: Bool = true) {
+    /// Adds a header field. Throws `PapyrusError` if `key` is not a valid
+    /// HTTP field name (RFC 9110 token); values are legalized by
+    /// `HTTPFields` (invalid bytes become spaces), never trapped on.
+    /// Setting an existing name replaces its value.
+    public mutating func addHeader<L: LosslessStringConvertible>(_ key: String, value: L?, convertToHeaderCase: Bool = true) throws {
         guard let value else { return }
         let key = convertToHeaderCase ? key.httpHeaderCase() : key
-        headers[key] = value.description
+        guard let name = HTTPField.Name(key) else {
+            throw PapyrusError("Invalid HTTP header name: `\(key)`.")
+        }
+
+        headers[name] = value.description
     }
 
     public mutating func addAuthorization(_ header: AuthorizationHeader) {
-        headers["Authorization"] = header.value
+        headers[.authorization] = header.value
     }
 
     public mutating func setBody<E: Encodable>(_ value: E) throws {
@@ -307,7 +321,7 @@ public struct RequestBuilder {
         return url
     }
 
-    public func bodyAndHeaders() throws -> (Data?, [String: String]) {
+    public func bodyAndHeaders() throws -> (Data?, HTTPFields) {
         let body = try bodyData()
         var headers = headers
         if let body {
@@ -315,22 +329,14 @@ public struct RequestBuilder {
             // the encoder's. Note that for multipart requests the encoder's
             // contentType carries the boundary, so overriding it is almost
             // certainly a mistake — but the user's explicit header is
-            // respected uniformly.
-            let hasUserContentType = headers.keys.contains {
-                $0.caseInsensitiveCompare("Content-Type") == .orderedSame
-            }
-            if !hasUserContentType {
-                headers["Content-Type"] = requestBodyEncoder.contentType
+            // respected uniformly. (`HTTPFields` lookups are
+            // case-insensitive, so any user casing is honored.)
+            if !headers.contains(.contentType) {
+                headers[.contentType] = requestBodyEncoder.contentType
             }
 
-            // Same case-insensitive gate for `Content-Length`: if the user
-            // set it under any casing, don't emit a second, differently-cased
-            // key (URLRequest would pick one nondeterministically).
-            let hasUserContentLength = headers.keys.contains {
-                $0.caseInsensitiveCompare("Content-Length") == .orderedSame
-            }
-            if !hasUserContentLength {
-                headers["Content-Length"] = "\(body.count)"
+            if !headers.contains(.contentLength) {
+                headers[.contentLength] = "\(body.count)"
             }
         }
 

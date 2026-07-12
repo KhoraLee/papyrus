@@ -1,4 +1,5 @@
 import Foundation
+import HTTPTypes
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -15,11 +16,11 @@ extension Provider {
 // MARK: `HTTPService` Conformance
 
 extension URLSession: HTTPService {
-    public func build(method: String, url: URL, headers: [String: String], body: Data?) -> any PapyrusRequest {
+    public func build(method: String, url: URL, headers: HTTPFields, body: Data?) -> any PapyrusRequest {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.httpBody = body
-        request.allHTTPHeaderFields = headers
+        request.headers = headers
         return request
     }
 
@@ -65,7 +66,7 @@ private struct _Response: PapyrusResponse {
     var request: (any PapyrusRequest)? { urlRequest }
     let error: (any Error)?
     let body: Data?
-    let headers: [String: String]?
+    let headers: HTTPFields?
     var statusCode: Int? { (urlResponse as? HTTPURLResponse)?.statusCode }
 
     init(request: URLRequest?, response: URLResponse?, error: (any Error)?, body: Data?) {
@@ -73,20 +74,25 @@ private struct _Response: PapyrusResponse {
         self.urlResponse = response
         self.error = error
         self.body = body
-        let headerPairs = (response as? HTTPURLResponse)?
-            .allHeaderFields
-            .compactMap { key, value -> (String, String)? in
-                guard let key = key as? String, let value = value as? String else {
-                    return nil
-                }
+        self.headers = (response as? HTTPURLResponse)?.papyrusHeaderFields
+    }
+}
 
-                return (key, value)
-            }
-        if let headerPairs {
-            self.headers = .init(uniqueKeysWithValues: headerPairs)
-        } else {
-            self.headers = nil
+extension HTTPURLResponse {
+    /// Field-level bridge from `allHeaderFields`. Pairs whose name is not a
+    /// valid RFC 9110 token are skipped — the same tolerance the previous
+    /// dictionary bridge applied to non-String pairs. Note Foundation has
+    /// already coalesced duplicate names at this point, and dictionary
+    /// iteration order is not meaningful, so field order is unspecified.
+    var papyrusHeaderFields: HTTPFields {
+        var fields = HTTPFields()
+        for (key, value) in allHeaderFields {
+            guard let key = key as? String,
+                  let value = value as? String,
+                  let name = HTTPField.Name(key) else { continue }
+            fields.append(HTTPField(name: name, value: value))
         }
+        return fields
     }
 }
 
@@ -105,7 +111,7 @@ extension PapyrusRequest {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.httpBody = body
-        request.allHTTPHeaderFields = headers
+        request.headers = headers
         return request
     }
 }
@@ -121,9 +127,23 @@ extension URLRequest: PapyrusRequest {
         set { httpMethod = newValue }
     }
 
-    public var headers: [String: String] {
-        get { allHTTPHeaderFields ?? [:] }
-        set { allHTTPHeaderFields = newValue }
+    public var headers: HTTPFields {
+        get {
+            var fields = HTTPFields()
+            for (key, value) in allHTTPHeaderFields ?? [:] {
+                guard let name = HTTPField.Name(key) else { continue }
+                fields.append(HTTPField(name: name, value: value))
+            }
+            return fields
+        }
+        set {
+            allHTTPHeaderFields = nil
+            for field in newValue {
+                // `addValue` so duplicate names survive as a comma-joined
+                // value — URLRequest's native representation for them.
+                addValue(field.value, forHTTPHeaderField: field.name.rawName)
+            }
+        }
     }
 
     /// Bridges to `timeoutInterval`. Note URLSession's semantics: this is

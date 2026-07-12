@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -29,11 +30,11 @@ final class StreamingTests: XCTestCase {
     func testModifiersApplyToStreamRequests() async throws {
         let service = ScriptedStreamingService(scripts: [.chunks([])])
         let provider = Provider(baseURL: "https://example.com", http: service)
-            .modifyRequests { $0.addHeader("X-Trace", value: "1") }
+            .modifyRequests { try $0.addHeader("X-Trace", value: "1") }
         var req = provider.newBuilder(method: "GET", path: "big")
         _ = try await provider.stream(&req)
 
-        XCTAssertEqual(service.lastRequest?.headers["X-Trace"], "1")
+        XCTAssertEqual(service.lastRequest?.headers[HTTPField.Name("X-Trace")!], "1")
     }
 
     func testNonStreamingServiceThrowsNamedError() async throws {
@@ -55,13 +56,13 @@ final class StreamingTests: XCTestCase {
         let provider = Provider(baseURL: "https://example.com", http: service)
             .intercept { req, next in
                 var req = req
-                req.headers["X-Auth"] = "token"
+                req.headers[HTTPField.Name("X-Auth")!] = "token"
                 return try await next(req)
             }
         var req = provider.newBuilder(method: "GET", path: "big")
         _ = try await provider.stream(&req)
 
-        XCTAssertEqual(service.lastRequest?.headers["X-Auth"], "token")
+        XCTAssertEqual(service.lastRequest?.headers[HTTPField.Name("X-Auth")!], "token")
     }
 
     func testHeadBasedRetryCancelsAbandonedStream() async throws {
@@ -190,7 +191,7 @@ final class StreamingTests: XCTestCase {
     }
 
     func testExpectedContentLengthCaseInsensitive() {
-        let response = StreamingResponse.mock(headers: ["content-length": "1234"], chunks: [])
+        let response = StreamingResponse.mock(headers: [HTTPField.Name("content-length")!: "1234"], chunks: [])
         XCTAssertEqual(response.expectedContentLength, 1234)
     }
 
@@ -260,9 +261,9 @@ final class StreamingTests: XCTestCase {
     }
 
     func testMockFactoryShapesHead() {
-        let response = StreamingResponse.mock(statusCode: 418, headers: ["X": "y"], chunks: [])
+        let response = StreamingResponse.mock(statusCode: 418, headers: [HTTPField.Name("X")!: "y"], chunks: [])
         XCTAssertEqual(response.statusCode, 418)
-        XCTAssertEqual(response[header: "x"], "y")
+        XCTAssertEqual(response.headers?[HTTPField.Name("x")!], "y")
     }
 }
 
@@ -359,7 +360,7 @@ private final class ScriptedStreamingService: StreamingHTTPService, @unchecked S
         )
     }
 
-    func build(method: String, url: URL, headers: [String: String], body: Data?) -> any PapyrusRequest {
+    func build(method: String, url: URL, headers: HTTPFields, body: Data?) -> any PapyrusRequest {
         FakeRequest(url: url, method: method, headers: headers, body: body)
     }
 
@@ -373,7 +374,7 @@ private final class ScriptedStreamingService: StreamingHTTPService, @unchecked S
 }
 
 private final class PlainService: HTTPService, @unchecked Sendable {
-    func build(method: String, url: URL, headers: [String: String], body: Data?) -> any PapyrusRequest {
+    func build(method: String, url: URL, headers: HTTPFields, body: Data?) -> any PapyrusRequest {
         FakeRequest(url: url, method: method, headers: headers, body: body)
     }
 
@@ -389,7 +390,7 @@ private final class PlainService: HTTPService, @unchecked Sendable {
 private struct FakeRequest: PapyrusRequest {
     var url: URL?
     var method: String
-    var headers: [String: String]
+    var headers: HTTPFields
     var body: Data?
 }
 
@@ -397,7 +398,7 @@ private struct BufferedResponse: PapyrusResponse {
     var request: (any PapyrusRequest)? = nil
     var statusCode: Int?
     var body: Data?
-    var headers: [String: String]? = nil
+    var headers: HTTPFields? = nil
     var error: (any Error)? = nil
 
     init(statusCode: Int?, body: Data?) {

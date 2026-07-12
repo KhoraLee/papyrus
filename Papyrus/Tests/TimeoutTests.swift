@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -76,11 +77,11 @@ private final class RequestRecordingService: HTTPService, @unchecked Sendable {
         return _lastRequest
     }
 
-    func build(method: String, url: URL, headers: [String: String], body: Data?) -> any PapyrusRequest {
+    func build(method: String, url: URL, headers: HTTPFields, body: Data?) -> any PapyrusRequest {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.httpBody = body
-        request.allHTTPHeaderFields = headers
+        request.headers = headers
         return request
     }
 
@@ -105,7 +106,7 @@ private final class RequestRecordingService: HTTPService, @unchecked Sendable {
 private struct MinimalRequest: PapyrusRequest {
     var url: URL?
     var method: String
-    var headers: [String: String]
+    var headers: HTTPFields
     var body: Data?
 }
 
@@ -118,7 +119,7 @@ private final class MinimalRequestService: HTTPService, @unchecked Sendable {
         return _lastRequest
     }
 
-    func build(method: String, url: URL, headers: [String: String], body: Data?) -> any PapyrusRequest {
+    func build(method: String, url: URL, headers: HTTPFields, body: Data?) -> any PapyrusRequest {
         MinimalRequest(url: url, method: method, headers: headers, body: body)
     }
 
@@ -141,7 +142,7 @@ private final class MinimalRequestService: HTTPService, @unchecked Sendable {
 private struct OKResponse: PapyrusResponse {
     let request: (any PapyrusRequest)?
     var body: Data? { nil }
-    var headers: [String: String]? { nil }
+    var headers: HTTPFields? { nil }
     var statusCode: Int? { 200 }
     var error: (any Error)? { nil }
 

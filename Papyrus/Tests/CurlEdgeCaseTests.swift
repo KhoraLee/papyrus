@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -10,7 +11,7 @@ final class CurlEdgeCaseTests: XCTestCase {
         encoder.outputFormatting = .sortedKeys
         req.requestBodyEncoder = encoder
         req.addQuery("page", value: 1)
-        req.addHeader("xCustom", value: "1")
+        try req.addHeader("xCustom", value: "1")
         try req.addField("a", value: "one")
         try req.addField("b", value: "two")
 
@@ -32,7 +33,7 @@ final class CurlEdgeCaseTests: XCTestCase {
         // `'\''` sequence so the emitted command stays a valid shell
         // command.
         var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "todos")
-        req.addHeader("note", value: "it's")
+        try req.addHeader("note", value: "it's")
 
         let request = try TestRequest(from: req)
 
@@ -63,7 +64,7 @@ final class CurlEdgeCaseTests: XCTestCase {
 private struct TestRequest: PapyrusRequest {
     var method: String
     var url: URL?
-    var headers: [String: String]
+    var headers: HTTPFields
     var body: Data?
 
     init(from builder: RequestBuilder) throws {

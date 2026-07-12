@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -169,11 +170,11 @@ final class InterceptorTests: XCTestCase {
         let service = RecordingHTTPService()
         let provider = Provider(baseURL: "https://example.com", http: service)
         provider.modifyRequests { req in
-            req.addHeader("X-Trace", value: "first")
+            try req.addHeader("X-Trace", value: "first")
         }
         let returned = provider.modifyRequests { req in
-            let existing = req.headers["X-Trace"] ?? ""
-            req.addHeader("X-Trace", value: existing + "+second")
+            let existing = req.headers[.xTrace] ?? ""
+            try req.addHeader("X-Trace", value: existing + "+second")
         }
 
         // `modifyRequests(action:)` is chainable; it returns the same provider.
@@ -184,10 +185,10 @@ final class InterceptorTests: XCTestCase {
 
         let built = try XCTUnwrap(service.builtRequests.first)
         // Second modifier saw the first modifier's change: registration order.
-        XCTAssertEqual(built.headers["X-Trace"], "first+second")
+        XCTAssertEqual(built.headers[.xTrace], "first+second")
         // Requests without a body carry no content headers.
-        XCTAssertNil(built.headers["Content-Type"])
-        XCTAssertNil(built.headers["Content-Length"])
+        XCTAssertNil(built.headers[.contentType])
+        XCTAssertNil(built.headers[.contentLength])
     }
 
     func testInitModifiersRunBeforeAddedModifiers() async throws {
@@ -198,15 +199,15 @@ final class InterceptorTests: XCTestCase {
             modifiers: [AppendingHeaderModifier(tag: "init")]
         )
         provider.modifyRequests { req in
-            let existing = req.headers["X-Trace"] ?? ""
-            req.addHeader("X-Trace", value: existing + "+added")
+            let existing = req.headers[.xTrace] ?? ""
+            try req.addHeader("X-Trace", value: existing + "+added")
         }
 
         var builder = provider.newBuilder(method: "GET", path: "foo")
         _ = try await provider.request(&builder)
 
         let built = try XCTUnwrap(service.builtRequests.first)
-        XCTAssertEqual(built.headers["X-Trace"], "init+added")
+        XCTAssertEqual(built.headers[.xTrace], "init+added")
     }
 
     func testModifierCanRewriteMethodAndPath() async throws {
@@ -328,7 +329,7 @@ final class InterceptorTests: XCTestCase {
         let request = FakeRequest(
             url: URL(string: "https://example.com/x"),
             method: "POST",
-            headers: ["B-Header": "2", "A-Header": "1"],
+            headers: [HTTPField.Name("B-Header")!: "2", HTTPField.Name("A-Header")!: "1"],
             body: Data("hi".utf8)
         )
 
@@ -373,14 +374,14 @@ private final class EventLog: @unchecked Sendable {
 private struct FakeRequest: PapyrusRequest {
     var url: URL?
     var method: String
-    var headers: [String: String]
+    var headers: HTTPFields
     var body: Data?
 }
 
 private struct FakeResponse: PapyrusResponse {
     var request: (any PapyrusRequest)? = nil
     var body: Data? = nil
-    var headers: [String: String]? = nil
+    var headers: HTTPFields? = nil
     var statusCode: Int? = 200
     var error: (any Error)? = nil
 }
@@ -413,7 +414,7 @@ private final class RecordingHTTPService: HTTPService, @unchecked Sendable {
         return _sentRequests
     }
 
-    func build(method: String, url: URL, headers: [String: String], body: Data?) -> any PapyrusRequest {
+    func build(method: String, url: URL, headers: HTTPFields, body: Data?) -> any PapyrusRequest {
         let request = FakeRequest(url: url, method: method, headers: headers, body: body)
         lock.lock()
         _builtRequests.append(request)
@@ -484,7 +485,11 @@ private struct AppendingHeaderModifier: RequestModifier {
     let tag: String
 
     func modify(req: inout RequestBuilder) throws {
-        let existing = req.headers["X-Trace"].map { $0 + "+" } ?? ""
-        req.addHeader("X-Trace", value: existing + tag)
+        let existing = req.headers[.xTrace].map { $0 + "+" } ?? ""
+        try req.addHeader("X-Trace", value: existing + tag)
     }
+}
+
+extension HTTPField.Name {
+    fileprivate static let xTrace = HTTPField.Name("X-Trace")!
 }

@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -120,20 +121,23 @@ final class ParamMapTests: XCTestCase {
 
     func testHeaderMapSendsNamesVerbatim() throws {
         var req = RequestBuilder(baseURL: "https://example.com/", method: "GET", path: "proxy")
-        req.addHeaders(["x-trace-id": "1", "xCustom": "2"])
-        // addHeaders skips Http-Header-Case conversion.
-        XCTAssertEqual(req.headers, ["x-trace-id": "1", "xCustom": "2"])
+        try req.addHeaders(["x-trace-id": "1", "xCustom": "2"])
+        // addHeaders skips Http-Header-Case conversion; keys land sorted.
+        XCTAssertEqual(req.headers.map(\.name.rawName), ["x-trace-id", "xCustom"])
+        XCTAssertEqual(req.headers.map(\.value), ["1", "2"])
     }
 
     func testHeaderMapContentTypeWinsOverEncoder() throws {
         // RT-M3 interplay: a user Content-Type from the map suppresses the
         // encoder-derived one.
         var req = RequestBuilder(baseURL: "https://example.com/", method: "POST", path: "x")
-        req.addHeaders(["content-type": "application/vnd.custom+json"])
+        try req.addHeaders(["content-type": "application/vnd.custom+json"])
         try req.addField("a", value: "1")
 
         let (_, headers) = try req.bodyAndHeaders()
-        XCTAssertEqual(headers["content-type"], "application/vnd.custom+json")
-        XCTAssertNil(headers["Content-Type"])
+        // Exactly one field, the user's spelling preserved.
+        XCTAssertEqual(headers[.contentType], "application/vnd.custom+json")
+        XCTAssertEqual(headers[values: .contentType].count, 1)
+        XCTAssertEqual(headers[fields: .contentType].first?.name.rawName, "content-type")
     }
 }

@@ -62,13 +62,24 @@ extension API {
             .access(access)
             .nonisolated()
 
+            // Computed ahead of the endpoint loop: throwing statements
+            // (`try req.addHeaders(...)` — invalid header names throw) make
+            // the builder helper itself `throws`, and every call site then
+            // needs `try`.
+            let builderStatements = attributes.compactMap { $0.builderStatement() }
+            let builderThrows = builderStatements.contains { $0.contains("try ") }
+
             // 1. live endpoint implementations
 
             for endpoint in endpoints {
-                endpoint.liveFunction(apiName: name, errorBodyType: errorBodyType(for: endpoint, diagnosing: context))
-                    .access(access)
-                    .nonisolated(!endpoint.swiftAttributes.suppressesNonisolated)
-                    .attributes(endpoint.swiftAttributes.preserved(diagnosing: context))
+                endpoint.liveFunction(
+                    apiName: name,
+                    errorBodyType: errorBodyType(for: endpoint, diagnosing: context),
+                    builderThrows: builderThrows
+                )
+                .access(access)
+                .nonisolated(!endpoint.swiftAttributes.suppressesNonisolated)
+                .attributes(endpoint.swiftAttributes.preserved(diagnosing: context))
             }
 
             // 2. builder used by all live endpoint functions
@@ -77,13 +88,12 @@ extension API {
             // changes response handling instead) — the mutable-builder shape
             // is only generated when at least one statement will follow, so
             // clients never see a "var was never mutated" warning.
-            Declaration("func builder(method: String, path: String) -> Papyrus.RequestBuilder") {
-                let statements = attributes.compactMap { $0.builderStatement() }
-                if statements.isEmpty {
+            Declaration("func builder(method: String, path: String)\(builderThrows ? " throws" : "") -> Papyrus.RequestBuilder") {
+                if builderStatements.isEmpty {
                     "provider.newBuilder(method: method, path: path)"
                 } else {
                     "var req = provider.newBuilder(method: method, path: path)"
-                    statements
+                    builderStatements
                     "return req"
                 }
             }
@@ -140,12 +150,12 @@ extension [EndpointAttribute] {
 }
 
 extension API.Endpoint {
-    func liveFunction(apiName: String, errorBodyType: String? = nil) -> Declaration {
+    func liveFunction(apiName: String, errorBodyType: String? = nil, builderThrows: Bool = false) -> Declaration {
         Declaration("func \(name)\(functionSignature)") {
 
             // 0. create a request builder
 
-            "var req = builder(method: \(method.inQuotes), path: \(path.inQuotes))"
+            "var req = \(builderThrows ? "try " : "")builder(method: \(method.inQuotes), path: \(path.inQuotes))"
 
             // 0b. static endpoint metadata (F-08) — Provider binds it to
             // PapyrusContext.endpoint around the interceptor chain.
@@ -235,7 +245,7 @@ extension EndpointParameter {
         case .query:
             "req.addQuery(\(name.inQuotes), value: \(name))"
         case .header:
-            "req.addHeader(\(name.inQuotes), value: \(name), convertToHeaderCase: true)"
+            "try req.addHeader(\(name.inQuotes), value: \(name), convertToHeaderCase: true)"
         case .path:
             "req.addParameter(\(name.inQuotes), value: \(name))"
         case .field:
@@ -255,7 +265,7 @@ extension EndpointParameter {
             }
             """
         case .headerMap:
-            "req.addHeaders(\(name))"
+            "try req.addHeaders(\(name))"
         }
     }
 }
@@ -284,7 +294,7 @@ extension EndpointAttribute {
             req.responseBodyDecoder = \(decoder)
             """
         case .headers(let value):
-            "req.addHeaders(\(value))"
+            "try req.addHeaders(\(value))"
         case .keyMapping(let value):
             "req.keyMapping = \(value)"
         case .authorization(value: let value):

@@ -1,4 +1,5 @@
 import Foundation
+import HTTPTypes
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -108,8 +109,8 @@ final class StreamingBridge: NSObject, URLSessionDataDelegate, @unchecked Sendab
 
     private enum HeadState {
         case pending
-        case waiting(CheckedContinuation<(statusCode: Int?, headers: [String: String]?), any Error>)
-        case received(statusCode: Int?, headers: [String: String]?)
+        case waiting(CheckedContinuation<(statusCode: Int?, headers: HTTPFields?), any Error>)
+        case received(statusCode: Int?, headers: HTTPFields?)
         case failed(any Error)
         case delivered
     }
@@ -147,7 +148,7 @@ final class StreamingBridge: NSObject, URLSessionDataDelegate, @unchecked Sendab
 
     /// Awaits the response head; an error that beats the head (connection
     /// refused) throws out of `stream()` itself.
-    func head() async throws -> (statusCode: Int?, headers: [String: String]?) {
+    func head() async throws -> (statusCode: Int?, headers: HTTPFields?) {
         try await withCheckedThrowingContinuation { continuation in
             lock.lock()
             switch headState {
@@ -244,15 +245,7 @@ final class StreamingBridge: NSObject, URLSessionDataDelegate, @unchecked Sendab
     ) {
         let http = response as? HTTPURLResponse
         let statusCode = http?.statusCode
-        let headers: [String: String]? = http.map { httpResponse in
-            var mapped: [String: String] = [:]
-            for (key, value) in httpResponse.allHeaderFields {
-                if let key = key as? String, let value = value as? String {
-                    mapped[key] = value
-                }
-            }
-            return mapped
-        }
+        let headers = http?.papyrusHeaderFields
 
         lock.lock()
         switch headState {
@@ -312,7 +305,7 @@ final class StreamingBridge: NSObject, URLSessionDataDelegate, @unchecked Sendab
         lock.lock()
         completion = error.map { .failure($0) } ?? .success(())
 
-        var headContinuation: CheckedContinuation<(statusCode: Int?, headers: [String: String]?), any Error>?
+        var headContinuation: CheckedContinuation<(statusCode: Int?, headers: HTTPFields?), any Error>?
         if case .waiting(let continuation) = headState {
             headState = .delivered
             headContinuation = continuation

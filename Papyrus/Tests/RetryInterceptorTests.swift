@@ -1,3 +1,4 @@
+import HTTPTypes
 import XCTest
 @testable import Papyrus
 
@@ -161,16 +162,16 @@ final class RetryInterceptorTests: XCTestCase {
             RetryPolicy(maxAttempts: 2, backoff: .exponential(base: 0.5, multiplier: 2, maxDelay: 30, jitter: 0))
         )
         let (next, _) = scriptedNext([
-            ScriptedResponse(statusCode: 503, headers: ["retry-after": "2"]),
+            ScriptedResponse(statusCode: 503, headers: [HTTPField.Name("retry-after")!: "2"]),
         ])
 
         _ = try await interceptor.intercept(req: get(), next: next)
-        // Case-insensitive header lookup (m11 subscript).
+        // Case-insensitive header lookup (HTTPFields — m11 endgame).
         XCTAssertEqual(sleeps.delays, [2.0])
     }
 
     func testRetryAfterClampedByExponentialMaxDelayButNotFixed() async throws {
-        let response = ScriptedResponse(statusCode: 503, headers: ["Retry-After": "3600"])
+        let response = ScriptedResponse(statusCode: 503, headers: [.retryAfter: "3600"])
 
         let (exponential, expSleeps) = makeInterceptor(
             RetryPolicy(maxAttempts: 2, backoff: .exponential(base: 0.5, multiplier: 2, maxDelay: 30, jitter: 0))
@@ -193,7 +194,7 @@ final class RetryInterceptorTests: XCTestCase {
             RetryPolicy(maxAttempts: 2, backoff: .fixed(9))
         )
         let (next, _) = scriptedNext([
-            ScriptedResponse(statusCode: 503, headers: ["Retry-After": "Wed, 21 Oct 2015 07:28:00 GMT"]),
+            ScriptedResponse(statusCode: 503, headers: [.retryAfter: "Wed, 21 Oct 2015 07:28:00 GMT"]),
         ])
 
         _ = try await interceptor.intercept(req: get(), next: next)
@@ -205,7 +206,7 @@ final class RetryInterceptorTests: XCTestCase {
         policy.respectRetryAfter = false
         let (interceptor, sleeps) = makeInterceptor(policy)
         let (next, _) = scriptedNext([
-            ScriptedResponse(statusCode: 503, headers: ["Retry-After": "3600"]),
+            ScriptedResponse(statusCode: 503, headers: [.retryAfter: "3600"]),
         ])
 
         _ = try await interceptor.intercept(req: get(), next: next)
@@ -275,18 +276,18 @@ final class RetryInterceptorTests: XCTestCase {
 private struct FakeRequest: PapyrusRequest {
     var url: URL?
     var method: String
-    var headers: [String: String]
+    var headers: HTTPFields
     var body: Data?
 }
 
 private struct ScriptedResponse: PapyrusResponse {
     var request: (any PapyrusRequest)? = nil
     var body: Data? = nil
-    var headers: [String: String]? = nil
+    var headers: HTTPFields? = nil
     var statusCode: Int? = nil
     var error: (any Error)? = nil
 
-    init(statusCode: Int?, headers: [String: String]? = nil, error: (any Error)? = nil) {
+    init(statusCode: Int?, headers: HTTPFields? = nil, error: (any Error)? = nil) {
         self.statusCode = statusCode
         self.headers = headers
         self.error = error
@@ -342,7 +343,7 @@ private struct ClosureInterceptor: Interceptor {
 }
 
 private final class Always503Service: HTTPService, @unchecked Sendable {
-    func build(method: String, url: URL, headers: [String: String], body: Data?) -> any PapyrusRequest {
+    func build(method: String, url: URL, headers: HTTPFields, body: Data?) -> any PapyrusRequest {
         FakeRequest(url: url, method: method, headers: headers, body: body)
     }
 

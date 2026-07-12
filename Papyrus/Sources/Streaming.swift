@@ -1,4 +1,5 @@
 import Foundation
+import HTTPTypes
 
 /// A response whose head has arrived while the body is still in flight
 /// (F-03, upstream #44 — large downloads and SSE/LLM streams).
@@ -14,9 +15,10 @@ import Foundation
 /// error bodies; here the caller chooses).
 public struct StreamingResponse: Sendable {
     public let statusCode: Int?
-    /// 0.x keeps the dictionary representation (m11 — 1.0 moves to
-    /// HTTPFields); use the case-insensitive `subscript(header:)`.
-    public let headers: [String: String]?
+    /// The head's header fields (`HTTPFields` — lookups are
+    /// case-insensitive, duplicate names preserved), or nil when the
+    /// transport supplied none.
+    public let headers: HTTPFields?
     /// The body, chunk by chunk, at transport-arrival boundaries (no
     /// batching delay — decision 2). Single-consumption (one-shot), like
     /// Retrofit's ResponseBody: a second iteration ends immediately.
@@ -32,13 +34,13 @@ public struct StreamingResponse: Sendable {
     /// tracker tells "the same stream, wrapped" from a substitution.
     let chainMarker: ChainMarker
 
-    public init(statusCode: Int?, headers: [String: String]?, chunks: AsyncThrowingStream<Data, any Error>) {
+    public init(statusCode: Int?, headers: HTTPFields?, chunks: AsyncThrowingStream<Data, any Error>) {
         self.init(statusCode: statusCode, headers: headers, chunks: chunks, cancel: nil)
     }
 
     init(
         statusCode: Int?,
-        headers: [String: String]?,
+        headers: HTTPFields?,
         chunks: AsyncThrowingStream<Data, any Error>,
         cancel: (@Sendable () -> Void)?,
         marker: ChainMarker = ChainMarker()
@@ -77,7 +79,7 @@ public struct StreamingResponse: Sendable {
     /// The `Content-Length` header, if present — for progress math against
     /// consumed bytes.
     public var expectedContentLength: Int64? {
-        self[header: "Content-Length"].flatMap(Int64.init)
+        headers?[.contentLength].flatMap(Int64.init)
     }
 
     /// Newline-separated lines (SSE, JSONL): built on `chunks`, so use one
@@ -123,7 +125,7 @@ public struct StreamingResponse: Sendable {
     /// given chunks immediately and finishes — for hand-built mocks.
     public static func mock(
         statusCode: Int = 200,
-        headers: [String: String]? = nil,
+        headers: HTTPFields? = nil,
         chunks chunkList: [Data]
     ) -> StreamingResponse {
         StreamingResponse(

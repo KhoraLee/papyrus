@@ -1,9 +1,10 @@
 import Foundation
+import HTTPTypes
 
 /// A type that can perform arbitrary HTTP requests.
 public protocol HTTPService: Sendable {
     /// Build a `Request` from the given components.
-    func build(method: String, url: URL, headers: [String: String], body: Data?) -> any PapyrusRequest
+    func build(method: String, url: URL, headers: HTTPFields, body: Data?) -> any PapyrusRequest
 
     /// Concurrency based API
     @Sendable

@@ -42,7 +42,7 @@ final class ParamMapMacroTests: XCTestCase {
                     for (key, value) in filters {
                         req.addQuery(key, value: value, mapKey: false)
                     }
-                    req.addHeaders(headers)
+                    try req.addHeaders(headers)
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(String.self, using: req.responseBodyDecoder)
