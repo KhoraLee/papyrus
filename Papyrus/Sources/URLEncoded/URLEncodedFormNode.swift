@@ -86,6 +86,13 @@ enum URLEncodedFormNode: CustomStringConvertible, Equatable {
             if keys.count == 0 {
                 array.values.append(.leaf(value))
             } else if case .map = keys.first {
+                // Nested arrays inside array elements (`a[][k][]…`) cannot be
+                // grouped unambiguously (consecutive appends to the same
+                // array are indistinguishable from a new element), so reject
+                // loudly instead of mis-grouping (verification round, m23).
+                guard !keys.contains(where: { if case .array = $0 { return true } else { return false } }) else {
+                    throw Error.notSupported
+                }
                 // `a[][k]…` (audit m23): the encoder writes array-of-map
                 // elements as one run of pairs per element, so a pair fills
                 // the trailing map element until its key path collides —

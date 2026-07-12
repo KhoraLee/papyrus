@@ -99,6 +99,22 @@ final class KeyMappingTests: XCTestCase {
                        "subclass keeps the in-place mapping after keyMapping is cleared")
     }
 
+    func testSubclassCoderAliasingAcrossBuilderCopies() throws {
+        // Verification round (m6 pinned limitation): subclass coders are
+        // mutated in place, so RequestBuilder copies that share the instance
+        // observe each other's KeyMapping — documented on with(keyMapping:).
+        struct P: Decodable, Equatable { let someGreatString: String }
+        var a = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")
+        a.responseBodyDecoder = TracingJSONDecoder()
+        var b = a
+        b.keyMapping = .snakeCase
+
+        let snake = Data(#"{"some_great_string":"x"}"#.utf8)
+        XCTAssertEqual(try a.responseBodyDecoder.decode(P.self, from: snake),
+                       P(someGreatString: "x"),
+                       "copy `b`'s mapping is visible through `a` — shared subclass instance")
+    }
+
     func testChangingKeyMappingRemapsCachedCoders() throws {
         struct Person: Decodable, Equatable { let someGreatString: String }
         var req = RequestBuilder(baseURL: "foo/", method: "GET", path: "/baz")

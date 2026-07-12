@@ -157,10 +157,15 @@ private class _URLEncodedFormDecoder: Decoder {
         }
 
         private func node(for key: Key) -> URLEncodedFormNode? {
-            let lookup = self.isDictionaryKey
-                ? key.stringValue
-                : self.decoder.options.keyMapping.encode(key.stringValue)
-            return self.container.values[lookup]
+            if self.isDictionaryKey {
+                return self.container.values[key.stringValue]
+            }
+            let mapped = self.decoder.options.keyMapping.encode(key.stringValue)
+            // Fall back to the raw stringValue so explicit CodingKeys raw
+            // values (`case id = "ID"`) keep matching the wire form even when
+            // the mapping would rewrite them (verification round, m22). The
+            // mapped form wins when both exist.
+            return self.container.values[mapped] ?? self.container.values[key.stringValue]
         }
 
         func contains(_ key: Key) -> Bool {

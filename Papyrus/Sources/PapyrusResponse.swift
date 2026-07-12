@@ -12,8 +12,9 @@ extension PapyrusResponse {
     /// Case-insensitive header lookup. HTTP header names are case-insensitive
     /// (RFC 9110) and HTTP/2 delivers them lowercased, so a plain dictionary
     /// lookup on `headers` can miss a header that is present; use this
-    /// subscript instead. Returns the first match if duplicate names with
-    /// different casing exist.
+    /// subscript instead. If duplicate names with different casing exist, an
+    /// arbitrary match is returned. (0.x stopgap — 1.0 migrates header
+    /// storage to `HTTPFields` from swift-http-types.)
     public subscript(header name: String) -> String? {
         headers?.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
     }
@@ -42,6 +43,9 @@ extension PapyrusResponse {
         try validate().body
     }
     
+    /// Non-optional variant of the raw-body overload above: delegates to it
+    /// (so it also validates and ignores the decoder — pinned contract,
+    /// audit m4) and throws if the body is nil.
     public func decode(_ type: Data.Type = Data.self, using decoder: any HTTPBodyDecoder) throws -> Data {
         guard let body = try decode(Data?.self, using: decoder) else {
             throw makePapyrusError(with: "Unable to return the body of a `Response`; the body was nil.")
@@ -65,6 +69,11 @@ extension PapyrusResponse {
         return try decoder.decode(type, from: body)
     }
     
+    /// Non-optional variant: uses the decoder but does **not** validate
+    /// (audit m4 — pinned contract), and fails before consulting the decoder
+    /// when the body is nil or empty (audit m18) — custom decoders that
+    /// tolerate empty input are intentionally not reached; use the optional
+    /// overload for empty-body endpoints.
     public func decode<D: Decodable>(_ type: D.Type = D.self, using decoder: any HTTPBodyDecoder) throws -> D {
         guard let body else {
             throw makePapyrusError(with: "Unable to decode `\(D.self)` from a `Response`; body was nil.")

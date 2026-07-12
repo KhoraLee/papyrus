@@ -13,6 +13,13 @@ extension HTTPBodyDecoder where Self == JSONDecoder {
 }
 
 extension JSONDecoder: HTTPBodyDecoder {
+    /// Returns a copy of this decoder with the mapping's key strategy.
+    ///
+    /// > Important: `JSONDecoder` **subclasses** cannot be copied, so the
+    /// > mapping is applied to the receiver in place — see the matching note
+    /// > on `JSONEncoder.with(keyMapping:)` for the aliasing, sharing, and
+    /// > nil-revert consequences. Plain `JSONDecoder` instances are
+    /// > unaffected — a fresh copy is returned.
     public func with(keyMapping: KeyMapping) -> Self {
         guard let new = JSONDecoder() as? Self else {
             // A JSONDecoder subclass can't be recreated generically (no

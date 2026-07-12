@@ -1,10 +1,10 @@
 import XCTest
 @testable import Papyrus
 
-/// Characterization tests pinning the CURRENT behavior of
-/// `URLEncodedFormDecoder` ahead of upcoming refactors, plus encode→decode
-/// round-trips. These tests document behavior as-is (including quirks flagged
-/// by audit findings m8/m9); they are not an endorsement of that behavior.
+/// Tests for `URLEncodedFormDecoder`: characterization pins plus contracts
+/// and encode→decode round-trips. Items marked "fixed" or "contract" with a
+/// 2026-07-12 date are deliberate behavior; the remaining NOTEs document
+/// quirks as-is without endorsing them.
 final class URLEncodedFormDecoderTests: XCTestCase {
 
     // MARK: Flat structs
@@ -262,8 +262,41 @@ final class URLEncodedFormDecoderTests: XCTestCase {
         XCTAssertEqual(try decoder.decode(P.self, from: "foo_=x"), P(foo: "x"))
     }
 
+    func testNestedArraysInsideArrayElementsThrowInsteadOfMisGrouping() throws {
+        // Verification round (m23 limitation): the encoder emits
+        // `items[][tags][]=…` for array-typed fields of array elements, but
+        // grouping that form is ambiguous (consecutive appends vs. a new
+        // element). It must fail loudly — silent mis-grouping was a
+        // regression risk over the old blanket notSupported.
+        struct Item: Codable, Equatable { let name: String; let tags: [Int] }
+        struct Box: Codable { let items: [Item] }
+        let encoder = URLEncodedFormEncoder()
+        let wire: String = try encoder.encode(Box(items: [Item(name: "x", tags: [1, 2])]))
+        XCTAssertTrue(wire.contains("%5Btags%5D%5B%5D"), wire)
+
+        let decoder = URLEncodedFormDecoder()
+        XCTAssertThrowsError(try decoder.decode(Box.self, from: wire)) { error in
+            guard case URLEncodedFormNode.Error.notSupported = error else {
+                return XCTFail("Expected notSupported, got \(error)")
+            }
+        }
+    }
+
+    func testExplicitCodingKeysRawValueStillMatchesUnderKeyMapping() throws {
+        // Verification round (m22): explicit CodingKeys raw values carry the
+        // wire form verbatim — the lookup falls back to the raw stringValue
+        // when the mapped form misses, so `case id = "ID"` keeps decoding
+        // "ID=5" under .snakeCase (as it did before m22).
+        struct P: Decodable, Equatable {
+            let id: Int
+            enum CodingKeys: String, CodingKey { case id = "ID" }
+        }
+        let decoder = URLEncodedFormDecoder(keyMapping: .snakeCase)
+        XCTAssertEqual(try decoder.decode(P.self, from: "ID=5"), P(id: 5))
+    }
+
     func testArraysInsideArraysAreNotSupported() throws {
-        // Still out of scope (audit m8 remainder): `a[][]` has no encoder
+        // Out of scope by decision (m8/m23 non-goals): `a[][]` has no encoder
         // counterpart and stays a clear error.
         let decoder = URLEncodedFormDecoder()
         XCTAssertThrowsError(try decoder.decode(IntItems.self, from: "items[][]=1")) { error in

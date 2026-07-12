@@ -1,10 +1,9 @@
 import XCTest
 @testable import Papyrus
 
-/// Characterization tests pinning the CURRENT behavior of
-/// `URLEncodedFormEncoder` ahead of upcoming refactors. These tests document
-/// behavior as-is (including quirks flagged by audit findings m8/m9); they are
-/// not an endorsement of that behavior.
+/// Tests for `URLEncodedFormEncoder`: characterization pins plus contracts.
+/// Items marked "fixed" or "contract" with a 2026-07-12 date are deliberate
+/// behavior; the remaining NOTEs document quirks as-is without endorsing them.
 ///
 /// Note: `URLEncodedFormEncoder` has two `encode` overloads (its own
 /// `-> String` and the `HTTPBodyEncoder` conformance `-> Data`), so all call
@@ -73,9 +72,9 @@ final class URLEncodedFormEncoderTests: XCTestCase {
     }
 
     func testEmptyArrayIsOmittedEntirely() throws {
-        // NOTE: current behavior, possibly buggy — an empty array leaves no
-        // trace in the output, so a non-optional [T] field cannot round-trip
-        // when empty (decode then fails with keyNotFound).
+        // m23 (contract, 2026-07-12): an empty array leaves no trace — kept
+        // deliberately (URL-form has no standard empty-array representation),
+        // so a non-optional [T] field cannot round-trip when empty.
         let encoder = URLEncodedFormEncoder()
         let encoded: String = try encoder.encode(IntItems(items: []))
         XCTAssertEqual(encoded, "")
@@ -159,10 +158,10 @@ final class URLEncodedFormEncoderTests: XCTestCase {
     }
 
     func testSnakeCaseKeyMappingDoesNotMapDictionaryKeys() throws {
-        // NOTE: current behavior — dictionary keys are deliberately exempt
-        // from KeyMapping on encode (mirroring JSONEncoder), but the decoder
-        // DOES apply KeyMapping to every incoming key, so dictionaries cannot
-        // round-trip under .snakeCase. See the matching decoder test.
+        // Dictionary keys are deliberately exempt from KeyMapping on encode
+        // (mirroring JSONEncoder). Since m22 (2026-07-12) the decoder exempts
+        // them too, so dictionaries round-trip — see the matching decoder
+        // tests (Exempts…/RoundTrip).
         let encoder = URLEncodedFormEncoder(keyMapping: .snakeCase)
         let encoded: String = try encoder.encode(["fooBar": "x"])
         XCTAssertEqual(encoded, "fooBar=x")
@@ -178,8 +177,9 @@ final class URLEncodedFormEncoderTests: XCTestCase {
     }
 
     func testDateSecondsSince1970() throws {
-        // NOTE: current behavior — audit m9: timestamps are stringified via
-        // Double.description, so they always carry a ".0" suffix.
+        // secondsSince1970 keeps Double.description (".0" suffix) — the m9
+        // fix (2026-07-12) applies to millisecondsSince1970 only; sub-second
+        // precision in the seconds strategy stays meaningful.
         let encoder = URLEncodedFormEncoder(dateEncodingStrategy: .secondsSince1970)
         let encoded: String = try encoder.encode(DateBox(d: Date(timeIntervalSince1970: 1000)))
         XCTAssertEqual(encoded, "d=1000.0")

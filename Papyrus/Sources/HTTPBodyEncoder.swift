@@ -16,6 +16,17 @@ extension HTTPBodyEncoder where Self == JSONEncoder {
 extension JSONEncoder: HTTPBodyEncoder {
     public var contentType: String { "application/json" }
 
+    /// Returns a copy of this encoder with the mapping's key strategy.
+    ///
+    /// > Important: `JSONEncoder` **subclasses** cannot be copied, so the
+    /// > mapping is applied to the receiver in place (reference semantics).
+    /// > Consequences for subclass instances: the change is visible through
+    /// > every `RequestBuilder` copy and every other owner of the same
+    /// > instance; clearing the `KeyMapping` later cannot restore the
+    /// > original strategy; and sharing one mutable subclass instance across
+    /// > providers/endpoints that use different `KeyMapping`s is unsupported
+    /// > (last mapping wins, and concurrent encodes race). Plain
+    /// > `JSONEncoder` instances are unaffected — a fresh copy is returned.
     public func with(keyMapping: KeyMapping) -> Self {
         guard let new = JSONEncoder() as? Self else {
             // A JSONEncoder subclass can't be recreated generically (no
