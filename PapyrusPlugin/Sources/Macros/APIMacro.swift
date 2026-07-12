@@ -132,6 +132,8 @@ extension EndpointParameter {
             "req.addParameter(\(name.inQuotes), value: \(name))"
         case .field:
             "try req.addField(\(name.inQuotes), value: \(name))"
+        case .url:
+            "req.setDynamicURL(\(name))"
         }
     }
 }

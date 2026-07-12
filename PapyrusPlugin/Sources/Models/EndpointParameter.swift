@@ -8,6 +8,8 @@ struct EndpointParameter {
         case query
         case header
         case path
+        /// The request's dynamic URL (F-01) — `Url<String>`/`Url<URL>`.
+        case url
     }
 
     let label: String?
@@ -39,6 +41,8 @@ struct EndpointParameter {
                 .field
             } else if normalizedType.hasPrefix("Query<") {
                 .query
+            } else if normalizedType.hasPrefix("Url<") {
+                .url
             } else if pathParameters.contains(name) {
                 // if name matches a path param, infer this belongs in path
                 .path

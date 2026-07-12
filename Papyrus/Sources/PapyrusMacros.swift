@@ -67,6 +67,37 @@ public macro TRACE(_ path: String) = #externalMacro(module: "PapyrusPlugin", typ
 @attached(peer)
 public macro CONNECT(_ path: String) = #externalMacro(module: "PapyrusPlugin", type: "DecoratorMacro")
 
+// Path-less overloads for endpoints whose URL is provided at call time by
+// a `Url<T>` parameter (F-01 dynamic URLs). `@HTTP` has no path-less form —
+// its `method` argument is required.
+
+@attached(peer)
+public macro DELETE() = #externalMacro(module: "PapyrusPlugin", type: "DecoratorMacro")
+
+@attached(peer)
+public macro GET() = #externalMacro(module: "PapyrusPlugin", type: "DecoratorMacro")
+
+@attached(peer)
+public macro PATCH() = #externalMacro(module: "PapyrusPlugin", type: "DecoratorMacro")
+
+@attached(peer)
+public macro POST() = #externalMacro(module: "PapyrusPlugin", type: "DecoratorMacro")
+
+@attached(peer)
+public macro PUT() = #externalMacro(module: "PapyrusPlugin", type: "DecoratorMacro")
+
+@attached(peer)
+public macro OPTIONS() = #externalMacro(module: "PapyrusPlugin", type: "DecoratorMacro")
+
+@attached(peer)
+public macro HEAD() = #externalMacro(module: "PapyrusPlugin", type: "DecoratorMacro")
+
+@attached(peer)
+public macro TRACE() = #externalMacro(module: "PapyrusPlugin", type: "DecoratorMacro")
+
+@attached(peer)
+public macro CONNECT() = #externalMacro(module: "PapyrusPlugin", type: "DecoratorMacro")
+
 // MARK: Parameter attributes
 
 /*

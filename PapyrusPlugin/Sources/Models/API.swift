@@ -166,7 +166,11 @@ extension API {
             )
         }
 
-        let (method, path, pathParameters) = try parseMethodAndPath(function)
+        let (method, path, pathParameters, pathArgument) = try parseMethodAndPath(function)
+        let parameters = try function.parameters.compactMap {
+            EndpointParameter($0, httpMethod: method, pathParameters: pathParameters)
+        }.validated()
+        try validateUrlParameters(parameters, path: path, pathArgument: pathArgument)
 
         return API.Endpoint(
             attributes: function.functionAttributes.compactMap { EndpointAttribute($0) },
@@ -176,21 +180,77 @@ extension API {
             name: function.functionName,
             genericParameterClause: function.genericParameterClause,
             genericWhereClause: function.genericWhereClause,
-            parameters: try function.parameters.compactMap {
-                EndpointParameter($0, httpMethod: method, pathParameters: pathParameters)
-            }.validated(),
+            parameters: parameters,
             responseType: function.returnType,
             swiftAttributes: function.functionAttributes.compactMap { SwiftAttribute($0) }
         )
     }
 
+    /// F-01 dynamic URLs: a `Url<T>` parameter replaces the endpoint URL at
+    /// call time, so it is mutually exclusive with a declared path and with
+    /// `Path` parameters, unique per endpoint, non-optional, and limited to
+    /// the types the runtime accepts (`String`, `Foundation.URL`).
+    private static func validateUrlParameters(
+        _ parameters: [EndpointParameter],
+        path: String,
+        pathArgument: ExprSyntax?
+    ) throws {
+        let urls = parameters.filter { $0.kind == .url }
+        guard let url = urls.first else { return }
+
+        if !path.isEmpty {
+            let anchor: Syntax = pathArgument.map { Syntax($0) } ?? Syntax(url.syntax)
+            throw PapyrusDiagnostic.error(
+                "A Url parameter provides the request URL, so the method attribute must not also declare a path. Use the path-less form, e.g. `@GET`.",
+                id: "urlWithPath",
+                at: anchor
+            )
+        }
+
+        guard urls.count <= 1 else {
+            throw PapyrusDiagnostic.error(
+                "Only one Url parameter is allowed per endpoint.",
+                id: "multipleUrls",
+                at: urls.dropFirst().map(\.syntax)
+            )
+        }
+
+        let pathParameters = parameters.filter { $0.kind == .path }
+        guard pathParameters.isEmpty else {
+            throw PapyrusDiagnostic.error(
+                "Path parameters can't be combined with a Url parameter — the dynamic URL replaces the endpoint path entirely.",
+                id: "urlWithPathParameters",
+                at: pathParameters.map(\.syntax)
+            )
+        }
+
+        // `Url<String>` -> "String"; matching happens on the
+        // `Papyrus.`-normalized spelling like the kind classification.
+        let wrapped = String(url.type.strippingPapyrusNamespace.dropFirst("Url<".count).dropLast())
+
+        guard !wrapped.hasSuffix("?"), !wrapped.hasPrefix("Optional<") else {
+            throw PapyrusDiagnostic.error(
+                "A Url parameter can't be optional — the URL is a precondition of building the request.",
+                id: "urlOptional",
+                at: url.syntax.type
+            )
+        }
+
+        guard ["String", "Swift.String", "URL", "Foundation.URL"].contains(wrapped) else {
+            throw PapyrusDiagnostic.error(
+                "Url supports `String` and `Foundation.URL` values only; got `\(wrapped)`.",
+                id: "urlUnsupportedType",
+                at: url.syntax.type
+            )
+        }
+    }
+
     private static func parseMethodAndPath(
         _ function: FunctionDeclSyntax
-    ) throws -> (method: String, path: String, pathParameters: [String]) {
+    ) throws -> (method: String, path: String, pathParameters: [String], pathArgument: ExprSyntax?) {
         var method, path: String?
+        var pathArgument: ExprSyntax?
         for attribute in function.functionAttributes {
-            guard case let .argumentList(list) = attribute.arguments else { continue }
-
             // Normalized so `@Papyrus.GET(...)` matches like `@GET(...)`.
             let name = attribute.normalizedName
             guard name == "HTTP" || httpMethods.contains(name) else { continue }
@@ -202,13 +262,22 @@ extension API {
                 )
             }
 
+            // `@GET("/x")` carries an argument list; the path-less forms for
+            // dynamic URLs (F-01) parse as nil arguments for bare `@GET` and
+            // as an empty list for `@GET()` — both mean "no path".
+            var list = [LabeledExprSyntax]()
+            if case let .argumentList(arguments) = attribute.arguments {
+                list = Array(arguments)
+            }
+
             if name == "HTTP" {
                 path = list.first?.expression.description.withoutQuotes
                 method = list.dropFirst().first?.expression.description.withoutQuotes
             } else {
                 method = name
-                path = list.first?.expression.description.withoutQuotes
+                path = list.first?.expression.description.withoutQuotes ?? ""
             }
+            pathArgument = list.first?.expression
         }
 
         guard let method, let path else {
@@ -219,7 +288,7 @@ extension API {
             )
         }
 
-        return (method, path, path.papyrusPathParameters)
+        return (method, path, path.papyrusPathParameters, pathArgument)
     }
 }
 

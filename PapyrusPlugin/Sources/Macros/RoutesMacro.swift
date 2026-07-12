@@ -164,6 +164,10 @@ extension EndpointParameter {
             "let \(name): \(type) = try req.getParameter(\(name.inQuotes), path: \(path.inQuotes))"
         case .field, .query:
             nil
+        case .url:
+            // Client-side only (F-01 dynamic URLs) — a server route has no
+            // dynamic URL to parse. @Routes is deferred (B1); revisit there.
+            nil
         }
     }
 }
