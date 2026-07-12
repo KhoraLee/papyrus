@@ -285,7 +285,16 @@ private class _URLEncodedFormDecoder: Decoder {
 
         mutating func decodeNil() throws -> Bool {
             let node = self.container.values[self.currentIndex]
-            return try self.decoder.unboxNil(node)
+            let isNil = try self.decoder.unboxNil(node)
+            if isNil {
+                // UnkeyedDecodingContainer contract: consume the element when
+                // (and only when) nil is decoded. Without the increment any
+                // Optional-element sequence would loop forever (audit m8).
+                // Latent today — string parsing never yields nil leaves —
+                // but the violation bites as soon as they are representable.
+                self.currentIndex += 1
+            }
+            return isNil
         }
 
         mutating func decode(_: Bool.Type) throws -> Bool {
