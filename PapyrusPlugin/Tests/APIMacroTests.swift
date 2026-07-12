@@ -356,6 +356,7 @@ final class APIMacroTests: XCTestCase {
 
                 nonisolated func bar() async throws -> String {
                     var req = builder(method: "GET", path: "/bar")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Foo", functionName: "bar", method: "GET", pathTemplate: "/bar")
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(String.self, using: req.responseBodyDecoder)
@@ -412,6 +413,7 @@ final class APIMacroTests: XCTestCase {
 
                 nonisolated func list() async throws -> String {
                     var req = builder(method: "GET", path: "users")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "UnknownService", functionName: "list", method: "GET", pathTemplate: "users")
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(String.self, using: req.responseBodyDecoder)
@@ -450,6 +452,7 @@ final class APIMacroTests: XCTestCase {
 
                 nonisolated func bar() async throws {
                     var req = builder(method: "OPTIONS", path: "/bar")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Foo", functionName: "bar", method: "OPTIONS", pathTemplate: "/bar")
                     try await self.provider.request(&req).validate()
                 }
 
@@ -492,11 +495,13 @@ final class APIMacroTests: XCTestCase {
 
                 nonisolated func bar() async throws {
                     var req = builder(method: "GET", path: "/bar")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Foo", functionName: "bar", method: "GET", pathTemplate: "/bar")
                     try await self.provider.request(&req).validate()
                 }
 
                 nonisolated func baz() async throws -> Void {
                     var req = builder(method: "GET", path: "/baz")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Foo", functionName: "baz", method: "GET", pathTemplate: "/baz")
                     try await self.provider.request(&req).validate()
                 }
 
@@ -543,6 +548,7 @@ final class APIMacroTests: XCTestCase {
 
                 @discardableResult nonisolated public func bar() async throws -> Bool {
                     var req = builder(method: "GET", path: "/bar")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Foo", functionName: "bar", method: "GET", pathTemplate: "/bar")
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(Bool.self, using: req.responseBodyDecoder)
@@ -550,6 +556,7 @@ final class APIMacroTests: XCTestCase {
 
                 @discardableResult nonisolated public func baz() async throws -> String {
                     var req = builder(method: "POST", path: "/baz")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Foo", functionName: "baz", method: "POST", pathTemplate: "/baz")
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(String.self, using: req.responseBodyDecoder)
@@ -600,6 +607,7 @@ final class APIMacroTests: XCTestCase {
 
                 @available(iOS 15.0, macOS 12.0, *) nonisolated public func bar() async throws -> String {
                     var req = builder(method: "GET", path: "/bar")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Foo", functionName: "bar", method: "GET", pathTemplate: "/bar")
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(String.self, using: req.responseBodyDecoder)
@@ -607,6 +615,7 @@ final class APIMacroTests: XCTestCase {
 
                 @available(iOS 16.0, *) @discardableResult nonisolated public func baz() async throws -> Int {
                     var req = builder(method: "POST", path: "/baz")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Foo", functionName: "baz", method: "POST", pathTemplate: "/baz")
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(Int.self, using: req.responseBodyDecoder)
@@ -647,6 +656,7 @@ final class APIMacroTests: XCTestCase {
 
                 nonisolated func myQuery(id userId: String) async throws -> String {
                     var req = builder(method: "GET", path: "some/path")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "MyService", functionName: "myQuery", method: "GET", pathTemplate: "some/path")
                     req.addQuery("userId", value: userId)
                     let res = try await self.provider.request(&req)
                     try res.validate()
@@ -689,6 +699,7 @@ final class APIMacroTests: XCTestCase {
 
                 nonisolated func myQuery(id userId: String) async throws -> String {
                     var req = builder(method: "GET", path: "some/path")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "MyService", functionName: "myQuery", method: "GET", pathTemplate: "some/path")
                     req.addQuery("userId", value: userId)
                     let res = try await self.provider.request(&req)
                     try res.validate()
@@ -728,6 +739,7 @@ final class APIMacroTests: XCTestCase {
 
                 nonisolated func myQuery(id userId: Field<Int>) async throws -> String {
                     var req = builder(method: "GET", path: "some/path")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "MyService", functionName: "myQuery", method: "GET", pathTemplate: "some/path")
                     try req.addField("userId", value: userId)
                     let res = try await self.provider.request(&req)
                     try res.validate()
@@ -773,6 +785,7 @@ final class APIMacroTests: XCTestCase {
 
                 nonisolated func getUser(userId: Path<String>, since: Query<Since>) async throws -> String {
                     var req = builder(method: "GET", path: "users/:userId")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "MyService", functionName: "getUser", method: "GET", pathTemplate: "users/:userId")
                     req.addParameter("userId", value: userId)
                     req.addQuery("since", value: since)
                     let res = try await self.provider.request(&req)
@@ -820,6 +833,7 @@ final class APIMacroTests: XCTestCase {
 
                 nonisolated func getUser(userId: Path<String>, since: Query<Since>) async throws -> String {
                     var req = builder(method: "POST", path: "users/:userId")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "MyService", functionName: "getUser", method: "POST", pathTemplate: "users/:userId")
                     req.addParameter("userId", value: userId)
                     req.addQuery("since", value: since)
                     let res = try await self.provider.request(&req)
@@ -864,6 +878,7 @@ final class APIMacroTests: XCTestCase {
 
                 nonisolated func getUser() async throws {
                     var req = builder(method: "POST", path: "users")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "MyService", functionName: "getUser", method: "POST", pathTemplate: "users")
                     try await self.provider.request(&req).validate()
                 }
 
@@ -914,6 +929,7 @@ final class APIMacroTests: XCTestCase {
 
                 nonisolated func getUser() async throws {
                     var req = builder(method: "POST", path: "users")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "MyService", functionName: "getUser", method: "POST", pathTemplate: "users")
                     try await self.provider.request(&req).validate()
                 }
 
@@ -954,6 +970,7 @@ final class APIMacroTests: XCTestCase {
 
                 nonisolated func getUser(foo: String, bAr: String, baz: Int, zIp: Int) async throws {
                     var req = builder(method: "GET", path: "users/:foo/:bAr/{baz}/{zIp}")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "MyService", functionName: "getUser", method: "GET", pathTemplate: "users/:foo/:bAr/{baz}/{zIp}")
                     req.addParameter("foo", value: foo)
                     req.addParameter("bAr", value: bAr)
                     req.addParameter("baz", value: baz)
@@ -998,6 +1015,7 @@ final class APIMacroTests: XCTestCase {
 
                 nonisolated func cask(name: String) async throws -> String {
                     var req = builder(method: "GET", path: "/cask/:name.json")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "MyService", functionName: "cask", method: "GET", pathTemplate: "/cask/:name.json")
                     req.addParameter("name", value: name)
                     let res = try await self.provider.request(&req)
                     try res.validate()
@@ -1037,6 +1055,7 @@ final class APIMacroTests: XCTestCase {
 
                 nonisolated public func getName() async throws -> String {
                     var req = builder(method: "GET", path: "name")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "MyService", functionName: "getName", method: "GET", pathTemplate: "name")
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return try res.decode(String.self, using: req.responseBodyDecoder)

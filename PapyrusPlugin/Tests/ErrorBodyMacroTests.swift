@@ -42,6 +42,7 @@ final class ErrorBodyMacroTests: XCTestCase {
 
                 nonisolated func user(id: Path<Int>) async throws -> User {
                     var req = builder(method: "GET", path: "/users/:id")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Users", functionName: "user", method: "GET", pathTemplate: "/users/:id")
                     req.addParameter("id", value: id)
                     let res = try await self.provider.request(&req)
                     try res.validate(errorType: APIErrorPayload.self, using: req.responseBodyDecoder)
@@ -50,6 +51,7 @@ final class ErrorBodyMacroTests: XCTestCase {
 
                 nonisolated func delete(id: Path<Int>) async throws {
                     var req = builder(method: "DELETE", path: "/users/:id")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Users", functionName: "delete", method: "DELETE", pathTemplate: "/users/:id")
                     req.addParameter("id", value: id)
                     try await self.provider.request(&req).validate(errorType: APIErrorPayload.self, using: req.responseBodyDecoder)
                 }
@@ -91,6 +93,7 @@ final class ErrorBodyMacroTests: XCTestCase {
 
                 nonisolated func create(name: Field<String>) async throws -> User {
                     var req = builder(method: "POST", path: "/users")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Users", functionName: "create", method: "POST", pathTemplate: "/users")
                     try req.addField("name", value: name)
                     let res = try await self.provider.request(&req)
                     try res.validate(errorType: LegacyError.self, using: req.responseBodyDecoder)
@@ -133,6 +136,7 @@ final class ErrorBodyMacroTests: XCTestCase {
 
                 nonisolated func users() async throws -> [User] {
                     var req = builder(method: "GET", path: "/users")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Users", functionName: "users", method: "GET", pathTemplate: "/users")
                     let res = try await self.provider.request(&req)
                     try res.validate(errorType: APIErrorPayload.self, using: req.responseBodyDecoder)
                     return try res.decode([User].self, using: req.responseBodyDecoder)
@@ -186,6 +190,7 @@ final class ErrorBodyMacroTests: XCTestCase {
 
                 nonisolated func users() async throws -> PapyrusResponse {
                     var req = builder(method: "GET", path: "/users")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Users", functionName: "users", method: "GET", pathTemplate: "/users")
                     return try await self.provider.request(&req)
                 }
 
@@ -232,11 +237,13 @@ final class ErrorBodyMacroTests: XCTestCase {
 
                 nonisolated func raw() async throws -> PapyrusResponse {
                     var req = builder(method: "GET", path: "/raw")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Users", functionName: "raw", method: "GET", pathTemplate: "/raw")
                     return try await self.provider.request(&req)
                 }
 
                 nonisolated func users() async throws -> [User] {
                     var req = builder(method: "GET", path: "/users")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Users", functionName: "users", method: "GET", pathTemplate: "/users")
                     let res = try await self.provider.request(&req)
                     try res.validate(errorType: APIErrorPayload.self, using: req.responseBodyDecoder)
                     return try res.decode([User].self, using: req.responseBodyDecoder)

@@ -65,7 +65,7 @@ extension API {
             // 1. live endpoint implementations
 
             for endpoint in endpoints {
-                endpoint.liveFunction(errorBodyType: errorBodyType(for: endpoint, diagnosing: context))
+                endpoint.liveFunction(apiName: name, errorBodyType: errorBodyType(for: endpoint, diagnosing: context))
                     .access(access)
                     .nonisolated(!endpoint.swiftAttributes.suppressesNonisolated)
                     .attributes(endpoint.swiftAttributes.preserved(diagnosing: context))
@@ -135,12 +135,17 @@ extension [EndpointAttribute] {
 }
 
 extension API.Endpoint {
-    func liveFunction(errorBodyType: String? = nil) -> Declaration {
+    func liveFunction(apiName: String, errorBodyType: String? = nil) -> Declaration {
         Declaration("func \(name)\(functionSignature)") {
-            
+
             // 0. create a request builder
 
             "var req = builder(method: \(method.inQuotes), path: \(path.inQuotes))"
+
+            // 0b. static endpoint metadata (F-08) — Provider binds it to
+            // PapyrusContext.endpoint around the interceptor chain.
+
+            "req.endpoint = Papyrus.EndpointInfo(apiName: \(apiName.inQuotes), functionName: \(name.inQuotes), method: \(method.inQuotes), pathTemplate: \(path.inQuotes))"
 
             // 1. add function scope attributes
 

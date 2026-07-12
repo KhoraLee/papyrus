@@ -47,6 +47,7 @@ final class DeclarationOrderingTests: XCTestCase {
 
                 nonisolated func notes(classId: Path<String>, page: Query<Int>) async throws -> [Note] {
                     var req = builder(method: "GET", path: "courses/:classId/notes")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "ClassNotes", functionName: "notes", method: "GET", pathTemplate: "courses/:classId/notes")
                     req.addParameter("classId", value: classId)
                     req.addQuery("page", value: page)
                     let res = try await self.provider.request(&req)
@@ -89,6 +90,7 @@ final class DeclarationOrderingTests: XCTestCase {
 
                 nonisolated func getInstructors(limit: Query<Int>) async throws -> [String] {
                     var req = builder(method: "GET", path: "instructors")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "School", functionName: "getInstructors", method: "GET", pathTemplate: "instructors")
                     req.addQuery("limit", value: limit)
                     let res = try await self.provider.request(&req)
                     try res.validate()
@@ -130,6 +132,7 @@ final class DeclarationOrderingTests: XCTestCase {
 
                 nonisolated func factor(factorId: Path<String>, verbose: Query<Bool>) async throws -> String {
                     var req = builder(method: "GET", path: "factors/:factorId")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Auth", functionName: "factor", method: "GET", pathTemplate: "factors/:factorId")
                     req.addParameter("factorId", value: factorId)
                     req.addQuery("verbose", value: verbose)
                     let res = try await self.provider.request(&req)

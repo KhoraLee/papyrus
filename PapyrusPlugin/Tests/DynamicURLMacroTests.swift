@@ -34,6 +34,7 @@ final class DynamicURLMacroTests: XCTestCase {
 
                 nonisolated func download(url: Url<String>) async throws -> String {
                     var req = builder(method: "GET", path: "")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Files", functionName: "download", method: "GET", pathTemplate: "")
                     req.setDynamicURL(url)
                     let res = try await self.provider.request(&req)
                     try res.validate()
@@ -74,6 +75,7 @@ final class DynamicURLMacroTests: XCTestCase {
 
                 nonisolated func download(url: Url<URL>, limit: Query<Int?>) async throws {
                     var req = builder(method: "GET", path: "")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Files", functionName: "download", method: "GET", pathTemplate: "")
                     req.setDynamicURL(url)
                     req.addQuery("limit", value: limit)
                     try await self.provider.request(&req).validate()
@@ -113,6 +115,7 @@ final class DynamicURLMacroTests: XCTestCase {
 
                 nonisolated func download(url: Papyrus.Url<String>) async throws {
                     var req = builder(method: "GET", path: "")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Files", functionName: "download", method: "GET", pathTemplate: "")
                     req.setDynamicURL(url)
                     try await self.provider.request(&req).validate()
                 }

@@ -32,6 +32,7 @@ final class TupleReturnMacroTests: XCTestCase {
 
                 nonisolated func user(id: Path<Int>) async throws -> (User, PapyrusResponse) {
                     var req = builder(method: "GET", path: "/users/:id")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Users", functionName: "user", method: "GET", pathTemplate: "/users/:id")
                     req.addParameter("id", value: id)
                     let res = try await self.provider.request(&req)
                     try res.validate()
@@ -74,6 +75,7 @@ final class TupleReturnMacroTests: XCTestCase {
 
                 nonisolated func user(id: Path<Int>) async throws -> (User, PapyrusResponse) {
                     var req = builder(method: "GET", path: "/users/:id")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Users", functionName: "user", method: "GET", pathTemplate: "/users/:id")
                     req.addParameter("id", value: id)
                     let res = try await self.provider.request(&req)
                     try res.validate(errorType: APIErrorPayload.self, using: req.responseBodyDecoder)
@@ -115,6 +117,7 @@ final class TupleReturnMacroTests: XCTestCase {
 
                 nonisolated func counts() async throws -> ([String: Int], Papyrus.PapyrusResponse) {
                     var req = builder(method: "GET", path: "/counts")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Stats", functionName: "counts", method: "GET", pathTemplate: "/counts")
                     let res = try await self.provider.request(&req)
                     try res.validate()
                     return (try res.decode([String: Int].self, using: req.responseBodyDecoder), res)
@@ -154,6 +157,7 @@ final class TupleReturnMacroTests: XCTestCase {
 
                 nonisolated func user(id: Path<Int>) async throws -> (user: User, response: PapyrusResponse) {
                     var req = builder(method: "GET", path: "/users/:id")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Users", functionName: "user", method: "GET", pathTemplate: "/users/:id")
                     req.addParameter("id", value: id)
                     let res = try await self.provider.request(&req)
                     try res.validate()

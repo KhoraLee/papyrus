@@ -37,6 +37,7 @@ final class ParamMapMacroTests: XCTestCase {
 
                 nonisolated func search(q: Query<String>, filters: QueryMap<String>, headers: HeaderMap) async throws -> String {
                     var req = builder(method: "GET", path: "/search")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Search", functionName: "search", method: "GET", pathTemplate: "/search")
                     req.addQuery("q", value: q)
                     for (key, value) in filters {
                         req.addQuery(key, value: value, mapKey: false)
@@ -49,6 +50,7 @@ final class ParamMapMacroTests: XCTestCase {
 
                 nonisolated func submit(fields: FieldMap<String>) async throws {
                     var req = builder(method: "POST", path: "/submit")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Search", functionName: "submit", method: "POST", pathTemplate: "/submit")
                     req.requestBodyEncoder = .urlForm(URLEncodedFormEncoder())
                     for (key, value) in fields {
                         try req.addField(key, value: value, mapKey: false)
@@ -89,6 +91,7 @@ final class ParamMapMacroTests: XCTestCase {
 
                 nonisolated func search(filters: Papyrus.QueryMap<Int>) async throws {
                     var req = builder(method: "GET", path: "/search")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Search", functionName: "search", method: "GET", pathTemplate: "/search")
                     for (key, value) in filters {
                         req.addQuery(key, value: value, mapKey: false)
                     }

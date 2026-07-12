@@ -33,6 +33,7 @@ final class TimeoutMacroTests: XCTestCase {
 
                 nonisolated func big() async throws -> String {
                     var req = builder(method: "GET", path: "/big-file")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Files", functionName: "big", method: "GET", pathTemplate: "/big-file")
                     req.timeout = 120
                     let res = try await self.provider.request(&req)
                     try res.validate()
@@ -74,6 +75,7 @@ final class TimeoutMacroTests: XCTestCase {
 
                 nonisolated func ping() async throws {
                     var req = builder(method: "GET", path: "/ping")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Files", functionName: "ping", method: "GET", pathTemplate: "/ping")
                     try await self.provider.request(&req).validate()
                 }
 
@@ -118,6 +120,7 @@ final class TimeoutMacroTests: XCTestCase {
 
                 nonisolated func big() async throws {
                     var req = builder(method: "GET", path: "/big-file")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Files", functionName: "big", method: "GET", pathTemplate: "/big-file")
                     req.timeout = 120
                     try await self.provider.request(&req).validate()
                 }
@@ -159,6 +162,7 @@ final class TimeoutMacroTests: XCTestCase {
 
                 nonisolated func slow() async throws {
                     var req = builder(method: "GET", path: "/slow")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Files", functionName: "slow", method: "GET", pathTemplate: "/slow")
                     req.timeout = Config.slow
                     try await self.provider.request(&req).validate()
                 }
@@ -209,6 +213,7 @@ final class TimeoutMacroTests: XCTestCase {
 
                 nonisolated func oops() async throws {
                     var req = builder(method: "GET", path: "/oops")
+                    req.endpoint = Papyrus.EndpointInfo(apiName: "Files", functionName: "oops", method: "GET", pathTemplate: "/oops")
                     req.timeout = -5
                     try await self.provider.request(&req).validate()
                 }
