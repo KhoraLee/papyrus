@@ -35,6 +35,14 @@ public macro Multipart(_ encoder: MultipartEncoder = MultipartEncoder()) = #exte
 @attached(peer)
 public macro Coder(encoder: any HTTPBodyEncoder, decoder: any HTTPBodyDecoder) = #externalMacro(module: "PapyrusPlugin", type: "DecoratorMacro")
 
+/// Decodes non-2xx response bodies as `type` and throws
+/// ``TypedHTTPError`` carrying the decoded payload (F-02). Protocol-level
+/// applies to every endpoint; a function-level attribute overrides it.
+/// Has no effect on endpoints returning `PapyrusResponse` (they skip
+/// validation) — call `validate(errorType:using:)` yourself there.
+@attached(peer)
+public macro ErrorBody<E: Decodable & Sendable>(_ type: E.Type) = #externalMacro(module: "PapyrusPlugin", type: "DecoratorMacro")
+
 // MARK: Function attributes
 
 @attached(peer)

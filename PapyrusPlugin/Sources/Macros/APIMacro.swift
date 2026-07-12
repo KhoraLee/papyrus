@@ -50,7 +50,7 @@ extension API {
             // 1. live endpoint implementations
 
             for endpoint in endpoints {
-                endpoint.liveFunction()
+                endpoint.liveFunction(errorBodyType: errorBodyType(for: endpoint, diagnosing: context))
                     .access(access)
                     .nonisolated(!endpoint.swiftAttributes.suppressesNonisolated)
                     .attributes(endpoint.swiftAttributes.preserved(diagnosing: context))
@@ -58,16 +58,17 @@ extension API {
 
             // 2. builder used by all live endpoint functions
 
+            // Not every attribute emits a builder statement (`@ErrorBody`
+            // changes response handling instead) — the mutable-builder shape
+            // is only generated when at least one statement will follow, so
+            // clients never see a "var was never mutated" warning.
             Declaration("func builder(method: String, path: String) -> Papyrus.RequestBuilder") {
-                if attributes.isEmpty {
+                let statements = attributes.compactMap { $0.builderStatement() }
+                if statements.isEmpty {
                     "provider.newBuilder(method: method, path: path)"
                 } else {
                     "var req = provider.newBuilder(method: method, path: path)"
-
-                    for modifier in attributes {
-                        modifier.builderStatement()
-                    }
-
+                    statements
                     "return req"
                 }
             }
@@ -79,8 +80,47 @@ extension API {
     }
 }
 
+extension API {
+    /// The `@ErrorBody` type in effect for `endpoint` — the function-level
+    /// attribute overrides the protocol-level one (F-02). Endpoints
+    /// returning `PapyrusResponse` skip validation entirely, so an error
+    /// body cannot apply: a function-level attribute there earns an
+    /// `errorBodyIgnored` warning, a protocol-level one is silently
+    /// inapplicable (it presumably serves the other endpoints).
+    fileprivate func errorBodyType(
+        for endpoint: API.Endpoint,
+        diagnosing context: some MacroExpansionContext
+    ) -> String? {
+        let functionLevel = endpoint.attributes.errorBody
+        guard endpoint.responseType?.strippingPapyrusNamespace != "PapyrusResponse" else {
+            if let functionLevel {
+                context.diagnose(PapyrusDiagnostic.warning(
+                    "'@ErrorBody' has no effect on endpoints returning PapyrusResponse — the raw response is returned without validation. Call validate(errorType:using:) on the response yourself.",
+                    id: "errorBodyIgnored",
+                    at: functionLevel.syntax
+                ))
+            }
+            return nil
+        }
+
+        return (functionLevel ?? attributes.errorBody)?.type
+    }
+}
+
+extension [EndpointAttribute] {
+    fileprivate var errorBody: (type: String, syntax: AttributeSyntax)? {
+        for attribute in self {
+            if case .errorBody(let type, let syntax) = attribute {
+                return (type, syntax)
+            }
+        }
+
+        return nil
+    }
+}
+
 extension API.Endpoint {
-    func liveFunction() -> Declaration {
+    func liveFunction(errorBodyType: String? = nil) -> Declaration {
         Declaration("func \(name)\(functionSignature)") {
             
             // 0. create a request builder
@@ -107,12 +147,20 @@ extension API.Endpoint {
             // original spelling.
             switch responseType?.strippingPapyrusNamespace {
             case .none, "Void":
-                "try await self.provider.request(&req).validate()"
+                if let errorBodyType {
+                    "try await self.provider.request(&req).validate(errorType: \(errorBodyType).self, using: req.responseBodyDecoder)"
+                } else {
+                    "try await self.provider.request(&req).validate()"
+                }
             case "PapyrusResponse":
                 "return try await self.provider.request(&req)"
             case .some:
                 "let res = try await self.provider.request(&req)"
-                "try res.validate()"
+                if let errorBodyType {
+                    "try res.validate(errorType: \(errorBodyType).self, using: req.responseBodyDecoder)"
+                } else {
+                    "try res.validate()"
+                }
                 responseType.map { "return try res.decode(\($0).self, using: req.responseBodyDecoder)" }
             }
         }
@@ -139,8 +187,12 @@ extension EndpointParameter {
 }
 
 extension EndpointAttribute {
-    fileprivate func builderStatement() -> String {
+    fileprivate func builderStatement() -> String? {
         switch self {
+        case .errorBody:
+            // Consumed by the response handling in liveFunction, not by the
+            // request builder.
+            nil
         case .json(let encoder, let decoder):
             """
             req.requestBodyEncoder = .json(\(encoder))

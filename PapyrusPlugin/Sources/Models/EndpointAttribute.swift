@@ -10,12 +10,17 @@ enum EndpointAttribute {
     case keyMapping(value: String)
     case headers(value: String)
     case authorization(value: String)
+    /// F-02 `@ErrorBody(SomeType.self)`. Unlike every other case this does
+    /// not emit a builder statement — it changes the generated response
+    /// handling (`validate(errorType:using:)`). The syntax node is carried
+    /// for anchoring the `errorBodyIgnored` warning.
+    case errorBody(type: String, syntax: AttributeSyntax)
 
     /// Every attribute name this type parses; used by
     /// `AttributeClassification` to recognize the Papyrus DSL by name, even
     /// for malformed uses that fail to parse below.
     static let names: Set<String> = [
-        "Headers", "JSON", "URLForm", "Multipart", "Coder", "KeyMapping", "Authorization"
+        "Headers", "JSON", "URLForm", "Multipart", "Coder", "KeyMapping", "Authorization", "ErrorBody"
     ]
 
     init?(_ attribute: AttributeSyntax) {
@@ -44,6 +49,14 @@ enum EndpointAttribute {
         case "Authorization":
             guard let firstArgument else { return nil }
             self = .authorization(value: firstArgument)
+        case "ErrorBody":
+            guard let firstArgument else { return nil }
+            // `"APIErrorPayload.self"` -> `"APIErrorPayload"`; the generated
+            // code re-appends `.self` where a metatype is needed.
+            let type = firstArgument.hasSuffix(".self")
+                ? String(firstArgument.dropLast(".self".count))
+                : firstArgument
+            self = .errorBody(type: type, syntax: attribute)
         default:
             return nil
         }

@@ -149,6 +149,8 @@ extension EndpointAttribute {
             nil
         case .authorization, .headers: // nothing to parse here
             nil
+        case .errorBody: // client-side response typing (F-02); B1 deferred
+            nil
         }
     }
 }
